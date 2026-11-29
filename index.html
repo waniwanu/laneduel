@@ -35,6 +35,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .logo p{margin:8px 0 0;color:var(--dim);letter-spacing:.3em;font-size:12px}
 .menu{display:flex;flex-direction:column;gap:12px;width:min(100%,320px);margin:0 auto}
 .menu .note{color:var(--dim);font-size:12px;text-align:center;margin:4px 0 0}
+#roomIn{font:inherit;font-size:26px;font-weight:900;letter-spacing:.3em;text-align:center;padding:10px;border-radius:12px;border:0;background:var(--panel);color:inherit;box-shadow:inset 0 0 0 2px var(--line);width:100%;box-sizing:border-box}
+#onMsg{text-align:center;min-height:3em;line-height:1.6}#onMsg b{font-size:34px;letter-spacing:.2em;display:block}
 
 /* デッキ・あそびかた */
 .sub{padding-block:16px;gap:12px;overflow:hidden}
@@ -123,6 +125,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     </div>
     <div class="menu">
       <button class="btn main" id="bStart">たたかう</button>
+      <button class="btn main" id="bOnline">友達とたたかう</button>
       <button class="btn" id="bChar">キャラ: <span id="charName"></span></button>
       <button class="btn" id="bDeck">デッキを組む</button>
       <button class="btn" id="bRules">あそびかた</button>
@@ -142,6 +145,19 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="menu" style="width:100%"><button class="btn main" id="bCharOk">決定</button></div>
   </section>
 
+  <section id="online" class="screen sub" hidden>
+    <header><h2>友達とたたかう</h2></header>
+    <div class="scroll"><div class="menu">
+      <p class="note">キャラとデッキは、タイトルで選んだものを使う。</p>
+      <button class="btn main" id="bHost">部屋を作る</button>
+      <p class="note">友達の部屋に入るときは、番号を入れる</p>
+      <input id="roomIn" inputmode="numeric" maxlength="5" placeholder="00000" autocomplete="off">
+      <button class="btn" id="bJoin">部屋に入る</button>
+      <p id="onMsg"></p>
+    </div></div>
+    <div class="menu" style="width:100%"><button class="btn" id="bOnBack">もどる</button></div>
+  </section>
+
   <section id="rules" class="screen sub" hidden>
     <header><h2>あそびかた</h2></header>
     <div class="scroll">
@@ -150,7 +166,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <div class="rules"><h3>弾の当たり方</h3><p>弾は向こう側のレーンへ飛ぶ。そのレーンに相手がいれば相手に当たり、いなければ奥の的を壊す。避ければ的が壊れるので、逃げるか受けるかの読み合いになる。</p></div>
       <div class="rules"><h3>まっすぐ・ななめ</h3><p>「まっすぐ」は自分と同じレーンへ。「左ななめ」「右ななめ」はとなりのレーンへ飛ぶ。カードの絵は3本のレーンを上から見た図で、下の丸が自分、矢印の先が弾の届くレーン。端のレーンからは外側へ撃てない。</p></div>
       <div class="rules"><h3>カード</h3><ul><li><b>撃つ</b>: すぐ届く弾。相手のスロー弾が待っている点を通ると、それを撃ち落として両方消える。スロー弾どうしでも同じ</li><li><b>弾どうしの衝突</b>: 同じターンにおたがいが撃った弾が真ん中で出会うと、ぶつかって両方消える(撃つ・スロー弾どちらでも)</li><li><b>スロー弾</b>: ゆっくり飛ぶ弾。撃ったターンは盤面の真ん中で止まり、次のターンの最後に届く。届く点は相手にも見える</li><li><b>ガード</b>: そのターン、自分のレーンへの弾を全部防ぐ</li><li><b>回復</b>: HP+1</li><li><b>修理</b>: 立っているレーンの壊れた的を直す</li></ul></div>
-      <div class="rules"><h3>キャラとスキル</h3><p>タイトルの「キャラ」で選ぶ。スキルは1戦に1回、好きなターンに使える。スキルを使うターンはカードを使えない。相手のキャラは毎回ランダム。</p><ul><li><b>ガンマン クイックドロウ</b>: まっすぐ前へ、ほかのどの攻撃よりも先に当たる早撃ち。ガンマンどうしでぶつかると相殺</li><li><b>エルフ ツインショット</b>: 選んだ2方向へ同時にスロー弾を放つ</li><li><b>アーサー王 エクスカリバー</b>: まっすぐ前へ、キャラも的もつらぬく弾を撃つ</li><li><b>野球部 カウンター</b>: このターン、体に当たる弾をバットで前へ打ち返す</li><li><b>天使 ホーリー・ミラー</b>: 選んだ自分の的1つを2ターン鏡にする。来た弾は撃った相手へ跳ね返る。鏡の的は壊れない</li><li><b>マジシャン イリュージョン・ゲート</b>: 好きな的2つを2ターンつなぐ。つないだ的は壊れず、入った弾はもう片方から飛び出す。同じ側どうしなら向きが反対、自分と相手なら同じ向き</li><li><b>魔法使い スター・レイン</b>: 選んだ相手のレーンへ、次のターンの最後に星が降る</li><li><b>ドラゴン 威圧</b>: 相手は次のターン、カードもスキルも使えない(動ける)</li><li><b>ロボ コピー</b>: 相手が前のターンにした攻撃(撃つ・スロー弾のカードか、スキル)をそのまま使う</li><li><b>盗賊 盗み</b>: まっすぐ前の相手の的を、相手がいなければ壊して、自分の壊れた的を1つ直す</li></ul></div>
+      <div class="rules"><h3>キャラとスキル</h3><p>タイトルの「キャラ」で選ぶ。スキルは1戦に1回、好きなターンに使える。スキルを使うターンはカードを使えない。相手のキャラは毎回ランダム。</p><ul><li><b>友達とたたかう</b>: 片方が「部屋を作る」で出た5けたの番号を、もう片方が入れる。おたがいにタイトルで選んだキャラとデッキで戦う。ネットにつながっている時だけ遊べる</li><li><b>ガンマン クイックドロウ</b>: まっすぐ前へ、ほかのどの攻撃よりも先に当たる早撃ち。ガンマンどうしでぶつかると相殺</li><li><b>エルフ ツインショット</b>: 選んだ2方向へ同時にスロー弾を放つ</li><li><b>アーサー王 エクスカリバー</b>: まっすぐ前へ、キャラも的もつらぬく弾を撃つ</li><li><b>野球部 カウンター</b>: このターン、体に当たる弾をバットで前へ打ち返す</li><li><b>天使 ホーリー・ミラー</b>: 選んだ自分の的1つを2ターン鏡にする。来た弾は撃った相手へ跳ね返る。鏡の的は壊れない</li><li><b>マジシャン イリュージョン・ゲート</b>: 好きな的2つを2ターンつなぐ。つないだ的は壊れず、入った弾はもう片方から飛び出す。同じ側どうしなら向きが反対、自分と相手なら同じ向き</li><li><b>魔法使い スター・レイン</b>: 選んだ相手のレーンへ、次のターンの最後に星が降る</li><li><b>ドラゴン 威圧</b>: 相手は次のターン、カードもスキルも使えない(動ける)</li><li><b>ロボ コピー</b>: 相手が前のターンにした攻撃(撃つ・スロー弾のカードか、スキル)をそのまま使う</li><li><b>盗賊 盗み</b>: まっすぐ前の相手の的を、相手がいなければ壊して、自分の壊れた的を1つ直す</li></ul></div>
       <div class="rules"><h3>手札</h3><p>手札は3枚。使ったカードは山札の一番下に戻り、山札の上から1枚引く。デッキは6枚で、同じカードは入れられない(全部ちがうカード)。</p></div>
       <div class="rules"><h3>キーボード</h3><p>← → で移動、↓ でその場、1・2・3 でカード、Enter で決定。</p></div>
     </div>
@@ -275,9 +291,20 @@ function pickTarget(side,l){const p=S&&S.p;if(!p||S.phase!=='think'||!p.skillOn)
 $('#bRulesBack').onclick=()=>show('title');
 $('#bDeckOk').onclick=()=>{if(total(draft)!==R.deckSize)return;myDeck={...draft};saveDeck(myDeck);show('title')};
 $('#bDeckReset').onclick=()=>{draft={...START_DECK};renderDeck()};
-$('#bQuit').onclick=()=>{S=null;show('title')};
-$('#bAgain').onclick=()=>startBattle();
-$('#bHome').onclick=()=>{S=null;show('title')};
+$('#bQuit').onclick=()=>{netQuit();S=null;show('title')};
+$('#bAgain').onclick=()=>{if(!NET.on)return startBattle();const g=NET.g;NET.again['me'+g]=true;netSend({t:'again',g});
+  if(NET.again[g])netRematch();else{$('#resText').textContent='相手が「もう一戦」を押すのを待っています…';$('#bAgain').disabled=true}};
+$('#bOnline').onclick=()=>{$('#onMsg').textContent='';show('online')};
+$('#bOnBack').onclick=()=>{netQuit();show('title')};
+$('#bHost').onclick=async()=>{const room=String(Math.random()*100000|0).padStart(5,'0');$('#onMsg').textContent='部屋を作っています…';
+  try{await netOpen(room)}catch(_){$('#onMsg').textContent='つながりませんでした。ネットを確かめて、もう一度押してください。';return}
+  NET.role='host';$('#onMsg').innerHTML='部屋の番号<b>'+room+'</b>友達にこの番号を教えて、待っていてください';};
+$('#bJoin').onclick=async()=>{const room=$('#roomIn').value.replace(/\D/g,'');if(room.length!==5){$('#onMsg').textContent='5けたの番号を入れてください';return}
+  $('#onMsg').textContent='部屋に入っています…';
+  try{await netOpen(room)}catch(_){$('#onMsg').textContent='つながりませんでした。ネットを確かめて、もう一度押してください。';return}
+  NET.role='guest';let n=0;const j=()=>{if(NET.on)return clearInterval(NET.joinT);if(++n>10){clearInterval(NET.joinT);$('#onMsg').textContent='部屋が見つかりません。番号を確かめてください。';return}netSend({t:'join',char:myChar})};
+  j();NET.joinT=setInterval(j,3000)};
+$('#bHome').onclick=()=>{netQuit();S=null;show('title')};
 
 let draft={...myDeck};
 function renderDeck(){const list=$('#deckList');list.innerHTML='';
@@ -299,7 +326,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=31;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=32;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -309,14 +336,69 @@ function broken(s){return s.towers.filter(t=>t<=0).length}
 function lost(s){return s.hp<=0||broken(s)>=3}
 function score(s){return Math.max(0,s.hp)+s.towers.reduce((a,b)=>a+Math.max(0,b),0)}
 
+// ===== 友達との対戦 =====
+// 手のやりとりは ntfy.sh(無料の中継所)を通す。おたがいに自分を手前(p)として同じ計算をする。
+// 相手の画面ではレーンが左右反対なので、送る側がレーン番号を 2-l にし、自分と相手も入れかえて渡す(受け取る側はそのまま使う)。ずれを防ぐため、部屋を作った側の盤面を毎ターン一緒に送る。
+const NET={on:false,role:null,room:null,id:Math.random().toString(36).slice(2,10),es:null,box:{},sent:{},peer:null,foeChar:null,g:0,again:{},joinT:null};
+const NET_URL='https://ntfy.sh/laneduel-v1-room-';
+function mirL(l){return 2-l}
+function mirT(t){return(t||[]).map(z=>({side:z.side==='p'?'e':'p',lane:mirL(z.lane)}))}
+async function netSend(o,room){room=room||NET.room;if(!room)return false;o.from=NET.id;o.room=room;const body=JSON.stringify(o);
+  for(let i=0;i<3;i++){try{const r=await fetch(NET_URL+room,{method:'POST',body});if(r.ok)return true;if(r.status===429){netNote('中継所が混んでいます。少し待ってください');}}catch(_){}await wait(1200)}return false}
+function netNote(t){const m=$('#onMsg');if(m&&!$('#online').hidden)m.innerHTML=t;else if(S)banner(t)}
+function netOpen(room){netClose();NET.room=room;NET.box={};NET.sent={};NET.again={};NET.peer=null;
+  return new Promise((res,rej)=>{const es=new EventSource(NET_URL+room+'/sse');NET.es=es;let ok=false;
+    es.onopen=()=>{if(!ok){ok=true;res()}};
+    es.onmessage=ev=>{let d;try{d=JSON.parse(JSON.parse(ev.data).message)}catch(_){return}if(!d||d.from===NET.id||d.room!==NET.room)return;netOn(d)};
+    setTimeout(()=>{if(!ok){es.close();rej()}},10000)})}
+function netClose(){if(NET.es){NET.es.close();NET.es=null}clearInterval(NET.joinT);NET.on=false;NET.role=null;NET.room=null}
+function netOn(d){
+  if(d.t==='join'&&NET.role==='host'){if(NET.peer&&NET.peer!==d.from)return;const first=!NET.peer;NET.peer=d.from;NET.foeChar=d.char;
+    netSend({t:'start',char:myChar});if(first){NET.on=true;NET.g=0;startBattle()}return}
+  if(d.t==='start'&&NET.role==='guest'){if(NET.on)return;NET.peer=d.from;NET.foeChar=d.char;clearInterval(NET.joinT);NET.on=true;NET.g=0;startBattle();return}
+  if(NET.peer&&d.from!==NET.peer)return;
+  if(d.t==='pick'){const k=d.g+':'+d.turn,dup=!!NET.box[k];NET.box[k]=d;
+    // 相手が同じ手を送り直してきた = こちらの手が届いていない。こちらの手も送り直す
+    if((dup||d.re)&&NET.sent[k])netSend(NET.sent[k]);return}
+  if(d.t==='again'){NET.again[d.g]=true;if(NET.again['me'+d.g])netRematch();else if(S&&S.phase==='over')$('#resText').textContent='相手が「もう一戦」を押しました。';return}
+  if(d.t==='bye'){if(S&&S.phase!=='over')netEnd('相手が抜けました。');else if(S){$('#resText').textContent='相手が抜けました。';$('#bAgain').disabled=true}return}}
+function netEnd(why){if(!S)return;S.phase='over';$('#resTitle').textContent='中断';$('#resTitle').style.color=COL.fg;$('#resText').textContent=why;$('#bAgain').disabled=true;$('#result').hidden=false;updateUI()}
+function netQuit(){const room=NET.room;if(room)netSend({t:'bye'},room);netClose()}
+function netRematch(){NET.g++;startBattle()}
+// 盤面を送れる形にする(部屋を作った側から見た向き)
+function netSnap(){const q=k=>{const o=S[k];return{lane:o.lane,hp:o.hp,towers:o.towers.slice(),skillUsed:o.skillUsed,mirror:o.mirror,awed:o.awed,lastAct:o.lastAct,copy:o.copy}};
+  return{p:q('p'),e:q('e'),delayed:S.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane})),portals:S.portals.map(po=>({owner:po.owner,a:po.a,b:po.b,until:po.until})),stars:S.stars.map(x=>({...x}))}}
+// 部屋を作った側の盤面を、左右と自分・相手を入れかえて写す
+function netApply(sn){const sw=k=>k==='p'?'e':'p';
+  for(const k of ['p','e']){const a=sn[sw(k)],o=S[k];o.lane=mirL(a.lane);o.hp=a.hp;o.towers=a.towers.slice().reverse();o.skillUsed=a.skillUsed;
+    o.mirror=a.mirror?{lane:mirL(a.mirror.lane),until:a.mirror.until}:null;o.awed=a.awed;o.lastAct=a.lastAct;o.copy=a.copy;o.cantAct=o.awed===S.turn}
+  S.delayed=sn.delayed.map(d=>({owner:sw(d.owner),from:mirL(d.from),lane:mirL(d.lane)}));
+  S.portals=sn.portals.map(po=>({owner:sw(po.owner),a:mirT([po.a])[0],b:mirT([po.b])[0],until:po.until}));
+  S.stars=sn.stars.map(x=>({...x,owner:sw(x.owner),side:sw(x.side),lane:mirL(x.lane)}));
+  const p=S.p;if(Math.abs(p.next-p.lane)>1)p.next=p.lane;if(p.cantAct){p.pick=null;p.skillOn=false}}
+async function netConfirm(){const s=S,p=s.p,g=NET.g,turn=s.turn,k=g+':'+turn;s.phase='wait';updateUI();
+  const msg={t:'pick',g,turn,next:mirL(p.next),card:p.pick!=null?p.hand[p.pick]:null,skill:!!(p.skillOn&&!p.skillUsed),dirs:p.skillDirs.slice(),T:mirT(p.skillT)};
+  if(NET.role==='host')msg.snap=netSnap();
+  NET.sent[k]=msg;netSend(msg);
+  let waited=0;
+  while(!NET.box[k]){await wait(250);if(S!==s||!NET.on)return;waited+=250;
+    if(waited%5000===0)netSend({...msg,re:true});
+    if(waited===4000)banner('相手を待っています');
+    if(waited>=120000){netEnd('相手から返事がありません。');return}}
+  const d=NET.box[k],e=s.e;
+  if(NET.role==='guest'&&d.snap)netApply(d.snap);
+  e.next=d.next;if(d.card){e.hand=[d.card];e.pick=0}else e.pick=null;
+  e.skillOn=!!d.skill;e.skillDirs=(d.dirs||[]).slice();e.skillT=(d.T||[]).map(z=>({...z}));
+  resolve()}
+
 function startBattle(){LOG.game=Date.now().toString(36);S={turn:1,phase:'intro',time:R.think,p:newSide(myDeck),e:newSide(FOE_DECK),delayed:[],shake:0,extra:[],portals:[],stars:[]};
-  S.p.char=myChar;S.e.char=CHAR_IDS[Math.random()*CHAR_IDS.length|0];$('.hud.me .who').textContent=CHARS[S.p.char].n;$('.hud.foe .who').textContent=CHARS[S.e.char].n;
+  S.p.char=myChar;S.e.char=NET.on?NET.foeChar:CHAR_IDS[Math.random()*CHAR_IDS.length|0];$('#bAgain').disabled=false;$('.hud.me .who').textContent=CHARS[S.p.char].n;$('.hud.foe .who').textContent=CHARS[S.e.char].n;
   $('#result').hidden=true;show('battle');updateUI();
   if(window.G3){G3.reset(S.p.char,S.e.char);const s0=S;setTimeout(()=>{if(S===s0)G3.intro().then(()=>{if(S===s0&&S.phase==='intro')startTurn()})},60)}
   else{banner('BATTLE START');setTimeout(()=>{if(S&&S.phase==='intro')startTurn()},1200)}}
 function startTurn(){const s=S;s.phase='think';s.time=R.think;s.p.next=s.p.lane;s.p.pick=null;s.p.label=s.e.label=null;for(const q of [s.p,s.e]){q.skillOn=false;q.skillDirs=[];q.skillT=[];q.counter=false;q.cantAct=q.awed===s.turn;if(q.mirror&&q.mirror.until<s.turn)q.mirror=null}
   s.p.copy=s.e.lastAct||null;s.e.copy=s.p.lastAct||null;
-  s.portals=s.portals.filter(po=>po.until>=s.turn);aiChoose();
+  s.portals=s.portals.filter(po=>po.until>=s.turn);if(NET.on){s.e.pick=null;s.e.skillOn=false}else aiChoose();
   banner(s.p.cantAct?'威圧! カードが使えない':s.turn===R.turns?'FINAL TURN':'TURN '+s.turn);SFX.turn();updateUI()}
 
 // ===== 相手の考え =====
@@ -377,7 +459,7 @@ function readyToGo(p){return p.cantAct||p.pick!=null||(p.skillOn&&!p.skillUsed&&
 // 時間切れ: カードもスキルも決まっていなければ、使えるいちばん左のカードを使う
 function confirmTurn(timeout){const s=S;if(!s||s.phase!=='think')return;const p=s.p;
   if(!readyToGo(p)){if(!timeout)return;p.skillOn=false;const i=p.hand.findIndex(id=>canUse(id,p.next,'p'));if(i>=0)p.pick=i}
-  resolve()}
+  NET.on?netConfirm():resolve()}
 
 function updateUI(){const s=S;if(!s)return;const p=s.p,e=s.e,think=s.phase==='think';
   $('#turnLbl').textContent=`TURN ${Math.min(s.turn,R.turns)} / ${R.turns}`;$('#deckLeft').textContent=`山札 ${p.deck.length}`;
@@ -396,7 +478,7 @@ function updateUI(){const s=S;if(!s)return;const p=s.p,e=s.e,think=s.phase==='th
       r.innerHTML='<span>'+(row==='me'?'じぶんの的':sc(p)==='wiz'?'あいてのレーン':'あいての的')+'</span>';
       [0,1,2].forEach(l=>{const b=document.createElement('button');b.textContent=['左','中','右'][l];b.disabled=!!(pk.alive&&s[side].towers[l]<=0);b.classList.toggle('on',p.skillT.some(x=>x.side===side&&x.lane===l));b.onclick=()=>pickTarget(side,l);r.appendChild(b)});d.appendChild(r)});box.appendChild(d)}}
   $('#cardDesc').textContent=!think?'':p.pick!=null?desc(p.hand[p.pick]):'';
-  const go=$('#go');go.disabled=!think||!readyToGo(p);go.textContent=think?(p.cantAct?'決定（動くだけ）':p.pick!=null?'決定':'カードを選ぶ'):'……';
+  const go=$('#go');go.disabled=!think||!readyToGo(p);go.textContent=think?(p.cantAct?'決定（動くだけ）':p.pick!=null?'決定':'カードを選ぶ'):s.phase==='wait'?'相手を待っています':'……';
   const ch=CHARS[sc(p)],sk=$('#skill');if(!ch)return;const robo=p.char==='robo';sk.disabled=!think||p.skillUsed||p.cantAct||(robo&&!p.copy);sk.classList.toggle('on',!!p.skillOn&&!p.skillUsed);
   const nm=robo?'コピー'+(p.skillUsed?'':p.copy?'（'+copyName(p.copy)+'）':'（写せる攻撃なし）'):ch.sk;
   sk.textContent=p.skillUsed?`${nm} 使用済み`:p.skillOn?`★ ${nm} 使う`:`スキル ${nm}`;
