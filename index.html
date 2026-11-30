@@ -111,6 +111,8 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #result{position:absolute;inset:0;background:rgba(6,10,24,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
 #result h2{font-family:var(--display);font-weight:400;font-size:48px;margin:0}
 #result p{margin:0;color:var(--dim);line-height:1.6}
+#result #resStreak{color:var(--gold);font-weight:900;font-size:18px}#resStreak:empty{display:none}
+#streakNote{color:var(--gold);font-weight:900;font-size:14px}#streakNote:empty{display:none}
 #result .menu{margin-top:10px}
 @media (prefers-reduced-motion:reduce){#banner.go{animation-duration:.01s}.card{transition:none}}
 @media (max-height:640px){.card .ic{width:26px;height:26px}.card{padding:5px 4px}}
@@ -130,6 +132,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <button class="btn" id="bDeck">デッキを組む</button>
       <button class="btn" id="bRules">あそびかた</button>
       <p class="note">3本のレーンで読み合う、同時ターンのカードバトル</p>
+      <p class="note" id="streakNote"></p>
     </div>
   </section>
 
@@ -177,7 +180,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
     <div class="top"><button id="bQuit">やめる</button><span class="turn" id="turnLbl"></span><span id="deckLeft"></span></div>
     <div class="hud foe"><span class="who">あいて</span><div class="bar"><i id="eBar"></i></div><span class="num" id="eHp"></span><span class="tw" id="eTw"></span></div>
     <div id="wrap"><canvas id="cv3"></canvas><canvas id="cv"></canvas><div id="banner"></div><p id="cardDesc"></p>
-      <div id="result" hidden><h2 id="resTitle"></h2><p id="resText"></p>
+      <div id="result" hidden><h2 id="resTitle"></h2><p id="resText"></p><p id="resStreak"></p>
         <div class="menu"><button class="btn main" id="bAgain">もう一戦</button><button class="btn" id="bHome">タイトルへ</button></div></div>
     </div>
     <div class="hud me"><span class="who">じぶん</span><div class="bar"><i id="pBar"></i></div><span class="num" id="pHp"></span><span class="tw" id="pTw"></span></div>
@@ -265,12 +268,21 @@ document.addEventListener('pointerdown',audio);
 $('#bStart').onclick=()=>startBattle();
 $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
+const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
+function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
+function showStreak(){const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
+// 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
+function countStreak(r){const before=STREAK.cur;let t='';
+  if(r==='win'){STREAK.cur++;const rec=STREAK.cur>STREAK.best;if(rec)STREAK.best=STREAK.cur;t=STREAK.cur+'連勝!'+(rec&&STREAK.cur>1?'　新記録':'')}
+  else if(r==='lose'){STREAK.cur=0;t=before>0?'連勝は '+before+' で止まった':''}
+  else t=before>0?'連勝はそのまま('+before+'連勝中)':'';
+  saveStreak();return t}
 function setChar(c){myChar=c;try{localStorage.setItem('laneduel.char',c)}catch(e){}$('#charName').textContent=CHARS[c].n}
 function renderChars(){const list=$('#charList');list.innerHTML='';CHAR_IDS.forEach(id=>{const c=CHARS[id],row=document.createElement('button');row.className='row chr'+(id===myChar?' on':'');
   row.innerHTML=`<b>${c.n}</b>　<span style="color:#ffc94d;font-size:13px;font-weight:900">${c.sk}</span><small>${c.d}</small>`;row.onclick=()=>{setChar(id);SFX.tick();renderChars()};list.appendChild(row)})}
 $('#bChar').onclick=()=>{renderChars();show('chars')};
 $('#bCharOk').onclick=()=>show('title');
-setChar(myChar);
+setChar(myChar);showStreak();
 $('#skill').onclick=()=>{const s=S;if(!s||s.phase!=='think'||s.p.skillUsed||s.p.cantAct)return;const p=s.p;p.skillOn=!p.skillOn;if(p.skillOn)p.pick=null;if(CHARS[sc(p)].fixed)p.skillDirs=CHARS[sc(p)].fixed.slice();
   const n=CHARS[sc(p)].dirs;if(p.skillOn&&CHARS[sc(p)].bend&&!p.skillDirs.length)p.skillDirs=[-1];if(p.skillOn&&n&&!p.skillDirs.length)p.skillDirs=(n===1?[0,-1,1]:[-1,0,1]).filter(d=>{const t=tgt('p',p.next,d);return t>=0&&t<=2}).slice(0,n);if(p.skillOn&&CHARS[sc(p)].pick&&!p.skillT.length)p.skillT=defaultPick(p,'p');SFX.tick();updateUI()};
 document.querySelectorAll('#skillDirs button').forEach(b=>b.onclick=()=>{const p=S&&S.p;if(!p||S.phase!=='think')return;const d=+b.dataset.d,i=p.skillDirs.indexOf(d);
@@ -292,7 +304,7 @@ function pickTarget(side,l){const p=S&&S.p;if(!p||S.phase!=='think'||!p.skillOn)
 $('#bRulesBack').onclick=()=>show('title');
 $('#bDeckOk').onclick=()=>{if(total(draft)!==R.deckSize)return;myDeck={...draft};saveDeck(myDeck);show('title')};
 $('#bDeckReset').onclick=()=>{draft={...START_DECK};renderDeck()};
-$('#bQuit').onclick=()=>{netQuit();S=null;show('title')};
+$('#bQuit').onclick=()=>{if(S&&!NET.on&&S.phase!=='over'&&STREAK.cur>0){STREAK.cur=0;saveStreak()}netQuit();S=null;show('title')};
 $('#bAgain').onclick=()=>{if(!NET.on)return startBattle();const g=NET.g;NET.again['me'+g]=true;netSend({t:'again',g});
   if(NET.again[g])netRematch();else{$('#resText').textContent='相手が「もう一戦」を押すのを待っています…';$('#bAgain').disabled=true}};
 $('#bOnline').onclick=()=>{$('#onMsg').textContent='';show('online')};
@@ -327,7 +339,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=38;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=39;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -363,7 +375,7 @@ function netOn(d){
     if((dup||d.re)&&NET.sent[k])netSend(NET.sent[k]);return}
   if(d.t==='again'){NET.again[d.g]=true;if(NET.again['me'+d.g])netRematch();else if(S&&S.phase==='over')$('#resText').textContent='相手が「もう一戦」を押しました。';return}
   if(d.t==='bye'){if(S&&S.phase!=='over')netEnd('相手が抜けました。');else if(S){$('#resText').textContent='相手が抜けました。';$('#bAgain').disabled=true}return}}
-function netEnd(why){if(!S)return;S.phase='over';$('#resTitle').textContent='中断';$('#resTitle').style.color=COL.fg;$('#resText').textContent=why;$('#bAgain').disabled=true;$('#result').hidden=false;updateUI()}
+function netEnd(why){if(!S)return;S.phase='over';$('#resStreak').textContent='';$('#resTitle').textContent='中断';$('#resTitle').style.color=COL.fg;$('#resText').textContent=why;$('#bAgain').disabled=true;$('#result').hidden=false;updateUI()}
 function netQuit(){const room=NET.room;if(room)netSend({t:'bye'},room);netClose()}
 function netRematch(){NET.g++;startBattle()}
 // 盤面を送れる形にする(部屋を作った側から見た向き)
@@ -897,7 +909,7 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
     await wait(400);if(S!==s)return;
     if(window.G3){await G3.finale(r,r==='win'?['e']:r==='lose'?['p']:pl&&el?['p','e']:[]);if(S!==s)return}
     $('#resTitle').textContent=r==='win'?'勝ち':r==='lose'?'負け':'引き分け';$('#resTitle').style.color=r==='win'?COL.me:r==='lose'?COL.foe:COL.fg;
-    $('#resText').textContent=why;$('#result').hidden=false;(r==='win'?SFX.win:SFX.lose)();updateUI();return}
+    $('#resText').textContent=why;$('#resStreak').textContent=NET.on?'':countStreak(r);$('#result').hidden=false;(r==='win'?SFX.win:SFX.lose)();updateUI();return}
   s.turn++;startTurn()}
 </script>
 <script type="module">
