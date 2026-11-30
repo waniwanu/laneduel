@@ -341,7 +341,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=45;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=46;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -674,6 +674,7 @@ function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
       if(cl===m.lane&&!(m.side==='e'&&e.hide)){const C=charScr(m.side,m.lane);focusMark(C.x,C.y,.75*C.s,m.col,t)}})}
   // ヒットストップ中は演出の時間を止める
   let fdt=dt;if(s.stop>0){s.stop-=dt;fdt=0}
+  if(s.slowmo>0){const k=Math.min(1,s.slowmo/SLOWMO);fdt*=1-.75*k;s.slowmo-=dt}
   const list=fxs;fxs=[];const keep=[];
   list.forEach(f=>{f.t+=fdt;const k=Math.min(1,f.t/f.dur);f.draw(k);if(k>=1)f.res();else keep.push(f)});
   fxs=keep.concat(fxs);
@@ -815,7 +816,7 @@ function fuseBadge(x,y,r){const R=Math.max(7,r*.55);ctx.save();ctx.fillStyle='rg
   ctx.fillText('1',x+r*1.05,y-r*1.05+1);ctx.restore()}
 function ball(x,y,col,tail,s=40,who,w,tw){const ch=bChar(who);if(ch&&SHOT_ART[ch]){const r=Math.max(5,Math.min(15,.28*s)),a=tail?Math.atan2(y-tail.y,x-tail.x):-Math.PI/2,in3=w&&window.G3&&G3.bullet;
     ctx.save();ctx.lineCap='round';if(tail){ctx.strokeStyle=hexA(col,in3?.35:.45);ctx.lineWidth=r*(in3?.6:.9);ctx.beginPath();ctx.moveTo(tail.x,tail.y);ctx.lineTo(x,y);ctx.stroke()}
-    if(in3){ctx.strokeStyle=hexA(col,.7);ctx.lineWidth=2;ctx.shadowColor=col;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,r*1.5,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,false,w,tw,ctx.globalAlpha);return}
+    if(in3){const rr=Math.max(9,Math.min(46,.62*s));ctx.strokeStyle=hexA(col,.7);ctx.lineWidth=2.5;ctx.shadowColor=col;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,false,w,tw,ctx.globalAlpha);return}
     ctx.fillStyle=hexA(col,.35);ctx.shadowColor=col;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(x,y,r*1.15,0,7);ctx.fill();ctx.restore();
     ctx.save();SHOT_ART[ch](x,y,r,a,performance.now());ctx.restore();return}
   {const r=Math.max(2.5,Math.min(9,.16*s));ctx.save();ctx.lineCap='round';
@@ -848,7 +849,8 @@ function prismPreview(owner,d,t){windBand(owner,d,t);
     ctx.save();ctx.globalAlpha=.45+.25*Math.sin(t/150);slowBall(N.x,N.y,WIND_COL,t,N.s,dd.owner,nm);ctx.restore()}}
 // ホーリー・ウィンドで流された弾の、曲がる前のレーン(曲がっていなければ null)
 function unbend(key,lane){const pr=S&&S.prism;return pr&&pr.owner!==key?tgt(pr.owner,lane,-pr.d):null}
-function shotAnim(ownerKey,from,lane,col,dmg,opts){window.G3&&G3.fire(ownerKey,from);const tk=ownerKey==='p'?'e':'p',st=gunW(ownerKey,from),pl=plan(tk,lane,from),M=PW(st);
+const SLOWMO=650;
+function shotAnim(ownerKey,from,lane,col,dmg,opts){if(S)S.slowmo=SLOWMO;window.G3&&G3.fire(ownerKey,from);const tk=ownerKey==='p'?'e':'p',st=gunW(ownerKey,from),pl=plan(tk,lane,from),M=PW(st);
   muzzle(M.x,M.y,col,Math.max(.5,M.s/40));
   const ob=opts&&opts.noBend?null:unbend(ownerKey,lane),V=ob==null?null:slowMid({owner:ownerKey,from,lane:ob});
   const go=!V?streak3(st,pl.w,520,col,ownerKey):streak3(st,V,300,col,ownerKey).then(()=>{const Q=PW(V);sparks(Q.x,Q.y,WIND_COL,10);sparks(Q.x,Q.y,'#ffffff',6);tone(1700,.12,'sine',.04);return streak3(V,pl.w,320,col,ownerKey)});
@@ -860,7 +862,7 @@ function pierceOn(tk,lane,pl,col){if(pl.type!=='char')return;if(S[tk].towers[lan
 function slowStart(d){return gunW(d.owner,d.from)}
 function slowMid(d){return{x:(WX(d.from)+WX(d.lane))/2,y:WD.gun,z:ZMID}}
 function slowBall(x,y,col,t,s=40,who,w){const ch=bChar(who);if(ch&&SLOW_ART[ch]){const r=Math.max(7,Math.min(18,.34*s));
-    if(w&&window.G3&&G3.bullet){ctx.save();ctx.strokeStyle=hexA(col,.75);ctx.lineWidth=2.5;ctx.shadowColor=col;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(x,y,r*1.45,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,true,w,null,ctx.globalAlpha);return r}
+    if(w&&window.G3&&G3.bullet){const rr=Math.max(12,Math.min(56,.75*s));ctx.save();ctx.strokeStyle=hexA(col,.75);ctx.lineWidth=3;ctx.shadowColor=col;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,true,w,null,ctx.globalAlpha);return rr/1.3}
     ctx.save();ctx.fillStyle=hexA(col,.3);ctx.shadowColor=col;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(x,y,r*1.1,0,7);ctx.fill();ctx.restore();
     ctx.save();SLOW_ART[ch](x,y,r,t||performance.now());ctx.restore();return r}
   const r=Math.max(5,Math.min(14,.28*s));ctx.save();ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
@@ -1237,7 +1239,7 @@ function makeBullet(ch,slow){const g=new THREE.Group(),sp=new THREE.Group();g.ad
       const lmp=bmat(0xff2d3c,0xff2d3c);const l=bm(sph(.035,8),lmp,0,.0,.08,sp);anim=t2=>{lmp.emissiveIntensity=Math.floor(t2/250)%2?0:1.2;sp.rotation.y=t2/800}}
   }
   const mats=[];g.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.userData.op=m.material.opacity;mats.push(m.material)}});
-  g.scale.setScalar(slow?1.6:1.9);g.visible=false;scene.add(g);return{g,anim,mats,a:1}}
+  g.scale.setScalar(slow?2.7:3.3);g.visible=false;scene.add(g);return{g,anim,mats,a:1}}
 function bullet(ch,slow,w,tw,a){BQ.push({ch,slow,w:{x:w.x,y:w.y,z:w.z},tw:tw?{x:tw.x,y:tw.y,z:tw.z}:null,a:a==null?1:a})}
 const tgtV=new THREE.Vector3();
 function draw(){const t=performance.now(),used={};
