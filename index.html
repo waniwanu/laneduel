@@ -341,7 +341,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=44;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=45;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -621,7 +621,7 @@ function tag(x,y,text,col){ctx.save();ctx.font=`900 13px ${getComputedStyle(docu
 function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
   if(s&&s.shake>0){ctx.translate((Math.random()-.5)*s.shake,(Math.random()-.5)*s.shake);s.shake=Math.max(0,s.shake-dt*.03)}
   const g3=window.G3;if(g3)g3.frame(s,t,dt);else drawBackdrop(t);
-  if(!s){ctx.restore();return}
+  if(!s){ctx.restore();g3&&g3.draw();return}
   const p=s.p,e=s.e,think=s.phase==='think';
   if(think&&!g3)for(const l of [p.lane-1,p.lane,p.lane+1]){if(l<0||l>2)continue;groundQuad(WX(l)-WD.lane/2+.08,-1.2,WX(l)+WD.lane/2-.08,1.4,l===p.next?'rgba(56,225,198,.28)':'rgba(56,225,198,.09)')}
   // 奥: 相手の的と相手
@@ -639,7 +639,7 @@ function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
   const PRZ=think&&p.skillOn&&!p.skillUsed&&CHARS[sc(p)].bend&&p.skillDirs.length?p.skillDirs[0]:null;
   // 真ん中で待っているスロー弾と、次のターンに届く点
   s.delayed.forEach(d=>{if(d.inv&&d.owner==='e')return;const m=slowMid(d),tk=d.owner==='p'?'e':'p',b=tgtW(tk,d.lane);
-    line3(m,b,COL.gold,2,[3,7],PRZ!=null?.15:d.inv?.3:.6,-t/40);const M=PW(m);ctx.save();if(d.inv)ctx.globalAlpha=.4+.15*Math.sin(t/200);const br=slowBall(M.x,M.y,COL.gold,t,M.s,d.owner);if(br)fuseBadge(M.x,M.y,br);ctx.restore();
+    line3(m,b,COL.gold,2,[3,7],PRZ!=null?.15:d.inv?.3:.6,-t/40);const M=PW(m);ctx.save();if(d.inv)ctx.globalAlpha=.4+.15*Math.sin(t/200);const br=slowBall(M.x,M.y,COL.gold,t,M.s,d.owner,m);if(br)fuseBadge(M.x,M.y,br);ctx.restore();
     if(think&&PRZ==null){const B=PW(b);reticle(B.x,B.y,COL.gold,t,'',Math.max(14,.75*B.s))}});
   // 選んでいるカードの予告(銃口から的まで一直線)
   if(pcard&&(pcard.k==='shot'||pcard.k==='delay')){const st=gunW('p',p.next),en=tgtW('e',ptl),E=PW(en);
@@ -647,10 +647,10 @@ function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
       if(pint){const M=PW(end);crossRing(M.x,M.y,COL.me,t)}else reticle(E.x,E.y,COL.me,t,'',Math.max(14,.75*E.s))}
     else{const m=slowMid({owner:'p',from:p.next,lane:ptl}),M=PW(m);line3(st,m,COL.gold,4,null);
       if(pint)crossRing(M.x,M.y,COL.gold,t);else{line3(m,en,COL.gold,2,[3,7],.45);reticle(E.x,E.y,COL.gold,t,'',Math.max(14,.75*E.s))}
-      ctx.save();ctx.globalAlpha=.75+.25*Math.sin(t/150);slowBall(M.x,M.y,COL.gold,t,M.s,'p');ctx.restore()}}
+      ctx.save();ctx.globalAlpha=.75+.25*Math.sin(t/150);slowBall(M.x,M.y,COL.gold,t,M.s,'p',m);ctx.restore()}}
   if(think&&p.skillOn&&!p.skillUsed&&CHARS[sc(p)].bend&&p.skillDirs.length)prismPreview('p',p.skillDirs[0],t);
   if(!think&&s.prism)windBand(s.prism.owner,s.prism.d,t,.55);
-  if(think&&p.skillOn&&!p.skillUsed&&(CHARS[sc(p)].dirs||CHARS[sc(p)].fixed)&&!CHARS[sc(p)].bend)p.skillDirs.forEach(d=>{const tl=tgt('p',p.next,d);if(tl<0||tl>2)return;const st=gunW('p',p.next),en=tgtW('e',tl),E=PW(en);if(sc(p)==='elf'||sc(p)==='ghost'){const m=slowMid({owner:'p',from:p.next,lane:tl}),M=PW(m);line3(st,m,COL.gold,4,null);line3(m,en,COL.gold,2,[3,7],.45);ctx.save();ctx.globalAlpha=.75+.25*Math.sin(t/150);slowBall(M.x,M.y,COL.gold,t,M.s,'p');ctx.restore()}else line3(st,en,'#ffc94d',3,[8,7],1,-t/30);reticle(E.x,E.y,'#ffc94d',t,'',Math.max(14,.75*E.s))});
+  if(think&&p.skillOn&&!p.skillUsed&&(CHARS[sc(p)].dirs||CHARS[sc(p)].fixed)&&!CHARS[sc(p)].bend)p.skillDirs.forEach(d=>{const tl=tgt('p',p.next,d);if(tl<0||tl>2)return;const st=gunW('p',p.next),en=tgtW('e',tl),E=PW(en);if(sc(p)==='elf'||sc(p)==='ghost'){const m=slowMid({owner:'p',from:p.next,lane:tl}),M=PW(m);line3(st,m,COL.gold,4,null);line3(m,en,COL.gold,2,[3,7],.45);ctx.save();ctx.globalAlpha=.75+.25*Math.sin(t/150);slowBall(M.x,M.y,COL.gold,t,M.s,'p',m);ctx.restore()}else line3(st,en,'#ffc94d',3,[8,7],1,-t/30);reticle(E.x,E.y,'#ffc94d',t,'',Math.max(14,.75*E.s))});
   // スキルの効果(鏡・ポータル・星の予告)と、選んでいる的
   for(const k of ['p','e']){const q=s[k];if(q.mirror)mirrorMark(k,q.mirror.lane,t)}
   s.portals.forEach(po=>portalLink(po,t));s.stars.forEach(st=>starWarn(st.side,st.lane,t));
@@ -678,7 +678,8 @@ function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
   list.forEach(f=>{f.t+=fdt;const k=Math.min(1,f.t/f.dur);f.draw(k);if(k>=1)f.res();else keep.push(f)});
   fxs=keep.concat(fxs);
   ctx.restore();
-  if(s.flash>0){ctx.fillStyle=hexA(s.flashCol||'#ffffff',s.flash*.35);ctx.fillRect(0,0,W,H);s.flash=Math.max(0,s.flash-dt/220)}}
+  if(s.flash>0){ctx.fillStyle=hexA(s.flashCol||'#ffffff',s.flash*.35);ctx.fillRect(0,0,W,H);s.flash=Math.max(0,s.flash-dt/220)}
+  if(g3)g3.draw()}
 
 let last=performance.now();
 function loop(t){const dt=Math.min(50,t-last);last=t;
@@ -812,15 +813,16 @@ const SLOW_ART={
 function fuseBadge(x,y,r){const R=Math.max(7,r*.55);ctx.save();ctx.fillStyle='rgba(20,16,30,.85)';ctx.strokeStyle=COL.gold;ctx.lineWidth=2;
   ctx.beginPath();ctx.arc(x+r*1.05,y-r*1.05,R,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=COL.gold;ctx.font='900 '+(R*1.3|0)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText('1',x+r*1.05,y-r*1.05+1);ctx.restore()}
-function ball(x,y,col,tail,s=40,who){const ch=bChar(who);if(ch&&SHOT_ART[ch]){const r=Math.max(5,Math.min(15,.28*s)),a=tail?Math.atan2(y-tail.y,x-tail.x):-Math.PI/2;
-    ctx.save();ctx.lineCap='round';if(tail){ctx.strokeStyle=hexA(col,.45);ctx.lineWidth=r*.9;ctx.beginPath();ctx.moveTo(tail.x,tail.y);ctx.lineTo(x,y);ctx.stroke()}
+function ball(x,y,col,tail,s=40,who,w,tw){const ch=bChar(who);if(ch&&SHOT_ART[ch]){const r=Math.max(5,Math.min(15,.28*s)),a=tail?Math.atan2(y-tail.y,x-tail.x):-Math.PI/2,in3=w&&window.G3&&G3.bullet;
+    ctx.save();ctx.lineCap='round';if(tail){ctx.strokeStyle=hexA(col,in3?.35:.45);ctx.lineWidth=r*(in3?.6:.9);ctx.beginPath();ctx.moveTo(tail.x,tail.y);ctx.lineTo(x,y);ctx.stroke()}
+    if(in3){ctx.strokeStyle=hexA(col,.7);ctx.lineWidth=2;ctx.shadowColor=col;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,r*1.5,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,false,w,tw,ctx.globalAlpha);return}
     ctx.fillStyle=hexA(col,.35);ctx.shadowColor=col;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(x,y,r*1.15,0,7);ctx.fill();ctx.restore();
     ctx.save();SHOT_ART[ch](x,y,r,a,performance.now());ctx.restore();return}
   {const r=Math.max(2.5,Math.min(9,.16*s));ctx.save();ctx.lineCap='round';
   if(tail){ctx.strokeStyle=hexA(col,.4);ctx.lineWidth=r*1.3;ctx.beginPath();ctx.moveTo(tail.x,tail.y);ctx.lineTo(x,y);ctx.stroke()}
   ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
   ctx.shadowBlur=0;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.arc(x,y,r*.45,0,7);ctx.fill();ctx.restore()}}
-function streak3(a,b,dur,col,who){return fx(dur,k=>{const kk=k*k*(3-2*k)*.3+k*.7,k2=Math.max(0,kk-.15);const A=PW(lerpW(a,b,kk)),T=PW(lerpW(a,b,k2));ball(A.x,A.y,col,T,A.s,who)})}
+function streak3(a,b,dur,col,who){return fx(dur,k=>{const kk=k*k*(3-2*k)*.3+k*.7,k2=Math.max(0,kk-.15),wa=lerpW(a,b,kk);const A=PW(wa),T=PW(lerpW(a,b,k2));ball(A.x,A.y,col,T,A.s,who,wa,lerpW(a,b,Math.max(0,kk-.05)))})}
 // 弾: 銃口から当たる場所まで一直線に飛ぶ(相手がいれば相手、いなければそのうしろの的)
 // ホーリー・ウィンド: 真ん中を白と水色の風の筋が横切り、羽が舞う
 const WIND_COL='#9be7ff';
@@ -843,7 +845,7 @@ function prismPreview(owner,d,t){windBand(owner,d,t);
     line3(m,nm,WIND_COL,3,[4,5],.95,-t/40);const N=PW(nm);
     if(nl<0||nl>2){ctx.save();ctx.globalAlpha=.9;ctx.fillStyle='#ffffff';ctx.font='900 '+Math.max(12,.32*N.s|0)+'px sans-serif';ctx.textAlign='center';ctx.fillText('消える',N.x,N.y-14);ctx.restore()}
     else{const en=tgtW(tk,nl),E=PW(en);line3(nm,en,WIND_COL,2,[3,7],.6);reticle(E.x,E.y,WIND_COL,t,'',Math.max(14,.75*E.s))}
-    ctx.save();ctx.globalAlpha=.45+.25*Math.sin(t/150);slowBall(N.x,N.y,WIND_COL,t,N.s,dd.owner);ctx.restore()}}
+    ctx.save();ctx.globalAlpha=.45+.25*Math.sin(t/150);slowBall(N.x,N.y,WIND_COL,t,N.s,dd.owner,nm);ctx.restore()}}
 // ホーリー・ウィンドで流された弾の、曲がる前のレーン(曲がっていなければ null)
 function unbend(key,lane){const pr=S&&S.prism;return pr&&pr.owner!==key?tgt(pr.owner,lane,-pr.d):null}
 function shotAnim(ownerKey,from,lane,col,dmg,opts){window.G3&&G3.fire(ownerKey,from);const tk=ownerKey==='p'?'e':'p',st=gunW(ownerKey,from),pl=plan(tk,lane,from),M=PW(st);
@@ -857,23 +859,24 @@ function pierceOn(tk,lane,pl,col){if(pl.type!=='char')return;if(S[tk].towers[lan
 // スロー弾: 撃ったターンは真ん中まで進んで止まり、次のターンの最後に残りを進む
 function slowStart(d){return gunW(d.owner,d.from)}
 function slowMid(d){return{x:(WX(d.from)+WX(d.lane))/2,y:WD.gun,z:ZMID}}
-function slowBall(x,y,col,t,s=40,who){const ch=bChar(who);if(ch&&SLOW_ART[ch]){const r=Math.max(7,Math.min(18,.34*s));
+function slowBall(x,y,col,t,s=40,who,w){const ch=bChar(who);if(ch&&SLOW_ART[ch]){const r=Math.max(7,Math.min(18,.34*s));
+    if(w&&window.G3&&G3.bullet){ctx.save();ctx.strokeStyle=hexA(col,.75);ctx.lineWidth=2.5;ctx.shadowColor=col;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(x,y,r*1.45,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,true,w,null,ctx.globalAlpha);return r}
     ctx.save();ctx.fillStyle=hexA(col,.3);ctx.shadowColor=col;ctx.shadowBlur=18;ctx.beginPath();ctx.arc(x,y,r*1.1,0,7);ctx.fill();ctx.restore();
     ctx.save();SLOW_ART[ch](x,y,r,t||performance.now());ctx.restore();return r}
   const r=Math.max(5,Math.min(14,.28*s));ctx.save();ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
   ctx.shadowBlur=0;ctx.strokeStyle='#2a160c';ctx.lineWidth=2;ctx.lineCap='round';const a=(t||0)/300;
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*r*.6,y+Math.sin(a)*r*.6);ctx.moveTo(x,y);ctx.lineTo(x,y-r*.6);ctx.stroke();ctx.restore()}
-function slowAt(w,who){const q=PW(w);slowBall(q.x,q.y,COL.gold,performance.now(),q.s,who)}
+function slowAt(w,who){const q=PW(w);slowBall(q.x,q.y,COL.gold,performance.now(),q.s,who,w)}
 // 撃ち落とし: 弾が待っているスロー弾に当たって両方消える
 function shootDownAnim(x){window.G3&&G3.fire(x.key,x.from);const m=slowMid(x.hit),st=gunW(x.key,x.from),M=PW(m),G=PW(st),col=x.slow?COL.gold:x.key==='p'?COL.me:COL.foe;
   if(x.slow)SFX.delay();else{SFX.shot();muzzle(G.x,G.y,col,Math.max(.5,G.s/40))}
-  return fx(x.slow?700:320,k=>{slowAt(m,x.hit.owner);const kk=x.slow?ease(k):k;if(x.slow)slowAt(lerpW(st,m,kk),x.key);else{const A=PW(lerpW(st,m,kk)),T=PW(lerpW(st,m,Math.max(0,kk-.2)));ball(A.x,A.y,col,T,A.s,x.key)}})
+  return fx(x.slow?700:320,k=>{slowAt(m,x.hit.owner);const kk=x.slow?ease(k):k;if(x.slow)slowAt(lerpW(st,m,kk),x.key);else{const wa=lerpW(st,m,kk),A=PW(wa),T=PW(lerpW(st,m,Math.max(0,kk-.2)));ball(A.x,A.y,col,T,A.s,x.key,wa,st)}})
     .then(()=>{SFX.guard();SFX.tower();S.shake=9;S.stop=110;S.flash=.6;S.flashCol=COL.gold;burst(M.x,M.y,COL.gold);shards(M.x,M.y,COL.gold);sparks(M.x,M.y,col,14)})}
 // 同じターンに撃った弾どうしが真ん中でぶつかる(撃つ・スロー弾どちらでも)
 function clashAnim(list){list.forEach(j=>window.G3&&G3.fire(j.key,j.from));const m={x:(WX(list[0].from)+WX(list[0].lane))/2,y:WD.gun,z:ZMID},M=PW(m);
   const ps=list.map(j=>{const st=gunW(j.key,j.from),G=PW(st),col=j.slow?COL.gold:j.key==='p'?COL.me:COL.foe;if(!j.slow)muzzle(G.x,G.y,col,Math.max(.5,G.s/40));return{st,col,slow:j.slow,key:j.key}});
   list.forEach(j=>j.slow?SFX.delay():SFX.shot());
-  return fx(480,k=>{const kk=ease(k);ps.forEach(q=>{if(q.slow)slowAt(lerpW(q.st,m,kk),q.key);else{const A=PW(lerpW(q.st,m,kk)),T=PW(lerpW(q.st,m,Math.max(0,kk-.2)));ball(A.x,A.y,q.col,T,A.s,q.key)}})})
+  return fx(480,k=>{const kk=ease(k);ps.forEach(q=>{if(q.slow)slowAt(lerpW(q.st,m,kk),q.key);else{const wa=lerpW(q.st,m,kk),A=PW(wa),T=PW(lerpW(q.st,m,Math.max(0,kk-.2)));ball(A.x,A.y,q.col,T,A.s,q.key,wa,q.st)}})})
     .then(()=>{SFX.guard();SFX.tower();S.shake=10;S.stop=120;S.flash=.6;S.flashCol='#ffffff';burst(M.x,M.y,'#ffffff');ps.forEach(q=>{shards(M.x,M.y,q.col);sparks(M.x,M.y,q.col,12)})})}
 function launchAnim(d){window.G3&&G3.fire(d.owner,d.from);const a=slowStart(d),m=slowMid(d),ob=unbend(d.owner,d.lane);
   if(d.inv){if(d.owner==='e')return wait(1100);return fx(1100,k=>{ctx.save();ctx.globalAlpha=.4;slowAt(lerpW(a,m,k),d.owner);ctx.restore()})}
@@ -1186,7 +1189,64 @@ function frame(s,t,dt){fit();const sec=dt/1000;
   muzzleLight.intensity=Math.max(0,muzzleLight.intensity-sec*60);
   if(cine)cine.update(performance.now());
   else if(mode==='game'){const gp=gamePose(),sh=s&&s.shake>0?s.shake*.012:0;setCam(gp.pos.clone().add(new THREE.Vector3(rnd(-sh,sh),rnd(-sh,sh),0)),gp.look)}
-  renderer.render(scene,cam)}
+  }
+
+// ===== キャラごとの弾の立体。2Dから毎フレーム頼まれた分だけ置き、使わないものは隠す =====
+const BQ=[],BPOOL={};
+function bmat(c,em,o={}){return new THREE.MeshStandardMaterial({color:c,roughness:.5,metalness:.1,emissive:em==null?0x000000:em,emissiveIntensity:em==null?0:.9,...o})}
+function bm(geo,mat,x=0,y=0,z=0,par){const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;par.add(m);return m}
+function starGeo(R,ri,depth){const sh=new THREE.Shape();for(let i=0;i<10;i++){const q=i*Math.PI/5+Math.PI/2,rr=i%2?ri:R;i?sh.lineTo(Math.cos(q)*rr,Math.sin(q)*rr):sh.moveTo(Math.cos(q)*rr,Math.sin(q)*rr)}
+  const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelThickness:depth*.4,bevelSize:R*.08,bevelSegments:1});g.center();return g}
+// 撃つ弾は +z が進む向き。時限弾は向きなしでその場で動く
+function makeBullet(ch,slow){const g=new THREE.Group(),sp=new THREE.Group();g.add(sp);let anim=()=>{};
+  const cyl=(r1,r2,h,n=12)=>new THREE.CylinderGeometry(r1,r2,h,n),sph=(r,n=14)=>new THREE.SphereGeometry(r,n,Math.max(8,n*.7|0));
+  if(!slow){
+    if(ch==='gun'){const m=bmat(0xffc75a,0x6a4200,{metalness:.7,roughness:.3});const b=bm(cyl(.07,.07,.2),m,0,0,0,sp);b.rotation.x=Math.PI/2;const t=bm(new THREE.ConeGeometry(.07,.13,12),m,0,0,.165,sp);t.rotation.x=Math.PI/2;
+      const smk=bmat(0xdddddd,null,{transparent:true,opacity:.45});const puffs=[1,2,3].map(i=>bm(sph(.05+i*.025,8),smk,0,0,-.12-i*.16,sp));anim=t2=>puffs.forEach((p,i)=>{p.position.y=Math.sin(t2/60+i)*.04})}
+    else if(ch==='elf'){const sh=bm(cyl(.018,.018,.75,6),bmat(0x8a5a2b),0,0,-.1,sp);sh.rotation.x=Math.PI/2;const hd=bm(new THREE.ConeGeometry(.055,.16,8),bmat(0xe8f0f2,null,{metalness:.8,roughness:.25}),0,0,.33,sp);hd.rotation.x=Math.PI/2;
+      const fm=bmat(0x5fd36a,0x1a5a20,{side:THREE.DoubleSide});[0,Math.PI/2].forEach(r=>{const f=bm(new THREE.PlaneGeometry(.12,.16),fm,0,0,-.4,sp);f.rotation.z=r;f.rotation.y=Math.PI/2})}
+    else if(ch==='art'){const m=bmat(0xfffbe6,0xffe7a0,{transparent:true,opacity:.95});const c=bm(new THREE.TorusGeometry(.3,.045,8,24,Math.PI),m,0,0,0,sp);c.rotation.x=Math.PI/2;c.rotation.z=Math.PI;c.scale.set(1,1,.6)}
+    else if(ch==='bat'){bm(sph(.15),bmat(0xfbfbf5),0,0,0,sp);const st=bmat(0xe0313c);[-1,1].forEach(k=>{const r=bm(new THREE.TorusGeometry(.12,.012,6,20,Math.PI*.9),st,k*.06,0,0,sp);r.rotation.y=Math.PI/2;r.rotation.z=k>0?-.45:Math.PI-.45});anim=t2=>{sp.rotation.x=t2/60}}
+    else if(ch==='angel'){const f=bm(sph(.15,12),bmat(0xffffff,0xbfd8ff),0,0,0,sp);f.scale.set(.55,.18,1.9);const q=bm(cyl(.01,.01,.6,5),bmat(0xb9d4ff),0,.02,0,sp);q.rotation.x=Math.PI/2;anim=t2=>{sp.rotation.z=Math.sin(t2/90)*.5}}
+    else if(ch==='magic'){bm(new THREE.BoxGeometry(.24,.34,.012),bmat(0xffffff),0,0,0,sp);const dm=bm(new THREE.BoxGeometry(.09,.09,.016),bmat(0xe0313c),0,0,0,sp);dm.rotation.z=Math.PI/4;anim=t2=>{sp.rotation.y=t2/70}}
+    else if(ch==='wiz'){bm(sph(.14),bmat(0xb07bff,0x7a3cff,{transparent:true,opacity:.85}),0,0,0,sp);const st=bm(starGeo(.11,.05,.03),bmat(0xfff7c2,0xffe27a),0,0,0,sp);anim=t2=>{st.rotation.z=t2/120;st.rotation.y=t2/200}}
+    else if(ch==='dragon'){bm(sph(.13),bmat(0xffe08a,0xffb000),0,0,0,sp);const o=bm(sph(.21),bmat(0xff5a00,0xff3d00,{transparent:true,opacity:.55}),0,0,-.05,sp);o.scale.set(1,1,1.6);
+      const o2=bm(sph(.17),bmat(0xff3d00,0xff2000,{transparent:true,opacity:.35}),0,0,-.25,sp);anim=t2=>{const k=1+.12*Math.sin(t2/40);o.scale.set(k,k,1.6*k);o2.position.y=Math.sin(t2/50)*.04}}
+    else if(ch==='ghost'){bm(sph(.13),bmat(0x9fe2ff,0x3fb6ff,{transparent:true,opacity:.85}),0,0,0,sp);const tl=bm(new THREE.ConeGeometry(.12,.45,10),bmat(0x7fd0ff,0x2a9fff,{transparent:true,opacity:.6}),0,0,-.25,sp);tl.rotation.x=-Math.PI/2;
+      anim=t2=>{tl.rotation.z=Math.sin(t2/70)*.4}}
+    else if(ch==='robo'){const b=bm(new THREE.BoxGeometry(.07,.07,.65),bmat(0xff3b5c,0xff2040),0,0,-.1,sp);b.castShadow=false;bm(new THREE.BoxGeometry(.03,.03,.66),bmat(0xffffff,0xffffff),0,0,-.1,sp)}
+  }else{
+    if(ch==='gun'){bm(cyl(.09,.09,.42),bmat(0xd8323a),0,0,0,sp);bm(cyl(.093,.093,.1),bmat(0xf3e2b8),0,.02,0,sp);const fu=bm(cyl(.012,.012,.16,5),bmat(0x3a2a1a),.03,.28,0,sp);fu.rotation.z=-.4;
+      const spk=bm(sph(.045,8),bmat(0xffe066,0xffae00),.07,.36,0,sp);spk.castShadow=false;sp.rotation.z=.35;anim=t2=>{const k=.6+.5*Math.abs(Math.sin(t2/40));spk.scale.set(k,k,k)}}
+    else if(ch==='elf'){const n=bm(sph(.2),bmat(0x9be15d,0x4a9a20),0,0,0,sp);n.scale.set(.85,1,.85);const lf=bm(sph(.1,10),bmat(0x3fae4a,0x15501a),.1,.2,0,sp);lf.scale.set(1.4,.3,.7);lf.rotation.z=-.5;
+      anim=t2=>{const k=1+.12*Math.sin(t2/180);sp.scale.set(k,k,k)}}
+    else if(ch==='art'){const sm=bmat(0xe9f1ff,0x8aa0c0,{metalness:.8,roughness:.25});bm(new THREE.BoxGeometry(.08,.5,.02),sm,0,-.05,0,sp);const tp=bm(new THREE.ConeGeometry(.057,.14,4),sm,0,-.37,0,sp);tp.rotation.y=Math.PI/4;tp.rotation.x=Math.PI;
+      bm(new THREE.BoxGeometry(.3,.05,.06),bmat(0xffc94d,0x6a4a00,{metalness:.7}),0,.22,0,sp);bm(cyl(.025,.025,.16,8),bmat(0x6b3b1a),0,.32,0,sp);bm(sph(.04,8),bmat(0xffc94d,0x6a4a00),0,.42,0,sp);
+      anim=t2=>{sp.rotation.y=t2/500;sp.rotation.z=Math.sin(t2/300)*.2}}
+    else if(ch==='bat'){bm(sph(.2),bmat(0xfbfbf5),0,0,0,sp);const st=bmat(0xe0313c);[-1,1].forEach(k=>{const r=bm(new THREE.TorusGeometry(.16,.015,6,20,Math.PI*.9),st,k*.08,0,0,sp);r.rotation.y=Math.PI/2;r.rotation.z=k>0?-.45:Math.PI-.45});anim=t2=>{sp.rotation.x=t2/300;sp.rotation.y=t2/500}}
+    else if(ch==='angel'){const r=bm(new THREE.TorusGeometry(.22,.04,10,28),bmat(0xffe27a,0xffc94d,{metalness:.6,roughness:.3}),0,0,0,sp);r.rotation.x=Math.PI/2;anim=t2=>{sp.rotation.z=Math.sin(t2/400)*.35;sp.rotation.y=t2/600}}
+    else if(ch==='magic'){const wm=bmat(0xffffff,0x606060);const b=bm(sph(.12,12),wm,0,0,0,sp);b.scale.set(.85,.85,1.4);bm(sph(.08,10),wm,0,.1,.13,sp);const bk=bm(new THREE.ConeGeometry(.025,.06,6),bmat(0xffb347),0,.1,.22,sp);bk.rotation.x=Math.PI/2;
+      const wing=k=>{const pv=new THREE.Group();pv.position.set(k*.08,.04,0);sp.add(pv);const w=bm(new THREE.BoxGeometry(.28,.015,.16),wm,k*.14,0,0,pv);return pv};const L=wing(-1),Rr=wing(1);
+      anim=t2=>{const a=Math.sin(t2/70)*.7;L.rotation.z=-a;Rr.rotation.z=a;sp.position.y=Math.sin(t2/160)*.05;sp.rotation.y=t2/900}}
+    else if(ch==='wiz'){const st=bm(starGeo(.26,.11,.06),bmat(0xffe95c,0xffc400),0,0,0,sp);anim=t2=>{st.rotation.z=t2/400;st.rotation.y=Math.sin(t2/500)*.6}}
+    else if(ch==='dragon'){const lm=bmat(0x4a1710,0xff4a00);const r=bm(new THREE.DodecahedronGeometry(.21,0),lm,0,0,0,sp);anim=t2=>{lm.emissiveIntensity=.35+.35*Math.sin(t2/200);r.rotation.y=t2/900}}
+    else if(ch==='ghost'){bm(sph(.17),bmat(0x9fe2ff,0x3fb6ff,{transparent:true,opacity:.8}),0,0,0,sp);const tl=bm(new THREE.ConeGeometry(.15,.4,10),bmat(0x7fd0ff,0x2a9fff,{transparent:true,opacity:.55}),0,.28,0,sp);
+      anim=t2=>{tl.rotation.z=Math.sin(t2/90)*.4;sp.position.y=Math.sin(t2/200)*.05}}
+    else if(ch==='robo'){const bdm=bmat(0xb9c2d0,null,{metalness:.6,roughness:.35});bm(cyl(.08,.08,.36),bdm,0,.04,0,sp);const nose=bm(new THREE.ConeGeometry(.08,.16,12),bdm,0,-.22,0,sp);nose.rotation.x=Math.PI;
+      const fm=bmat(0x6b7a92);[0,1,2,3].forEach(i=>{const fn=bm(new THREE.BoxGeometry(.012,.12,.1),fm,0,.2,0,sp);fn.rotation.y=i*Math.PI/2;fn.position.set(Math.sin(i*Math.PI/2)*.09,.2,Math.cos(i*Math.PI/2)*.09)});
+      const lmp=bmat(0xff2d3c,0xff2d3c);const l=bm(sph(.035,8),lmp,0,.0,.08,sp);anim=t2=>{lmp.emissiveIntensity=Math.floor(t2/250)%2?0:1.2;sp.rotation.y=t2/800}}
+  }
+  const mats=[];g.traverse(m=>{if(m.isMesh){m.material=m.material.clone();m.material.userData.op=m.material.opacity;mats.push(m.material)}});
+  g.scale.setScalar(slow?1.6:1.9);g.visible=false;scene.add(g);return{g,anim,mats,a:1}}
+function bullet(ch,slow,w,tw,a){BQ.push({ch,slow,w:{x:w.x,y:w.y,z:w.z},tw:tw?{x:tw.x,y:tw.y,z:tw.z}:null,a:a==null?1:a})}
+const tgtV=new THREE.Vector3();
+function draw(){const t=performance.now(),used={};
+  for(const b of BQ){const key=b.ch+(b.slow?'S':'H'),pool=BPOOL[key]||(BPOOL[key]=[]),i=used[key]=(used[key]||0);used[key]=i+1;
+    const o=pool[i]||(pool[i]=makeBullet(b.ch,b.slow));o.g.visible=true;o.g.position.copy(V(b.w.x,b.w.y,b.w.z));
+    if(!b.slow&&b.tw){const dx=b.w.x-b.tw.x,dy=b.w.y-b.tw.y,dz=b.w.z-b.tw.z;if(dx*dx+dy*dy+dz*dz>1e-6){tgtV.copy(V(b.w.x+dx,b.w.y+dy,b.w.z+dz));o.g.lookAt(tgtV)}}
+    o.anim(t);if(o.a!==b.a){o.a=b.a;o.mats.forEach(m=>{m.transparent=b.a<1||m.userData.op<1;m.opacity=m.userData.op*b.a;m.needsUpdate=true})}}
+  for(const key in BPOOL){const pool=BPOOL[key];for(let i=used[key]||0;i<pool.length;i++)pool[i].g.visible=false}
+  BQ.length=0;renderer.render(scene,cam)}
 
 // 3Dの点を画面の点へ(s=その深さでの1メートルあたりのピクセル)
 const tmp=new THREE.Vector3(),fwd=new THREE.Vector3();
@@ -1222,7 +1282,7 @@ async function finale(r,losers){losers=losers||(r==='win'?['e']:r==='lose'?['p']
   await playCine([{t:0,pos:cam.position.clone(),look:V(x,1,z)},{t:1.1,pos:V(x+2.6*d,2.4,z-4.2*d),look:V(x,.6,z+d*.8)},{t:2.4,pos:V(x+3.2*d,2.2,z-4.6*d),look:V(x,.5,z+d*.8)}],2.4);
   mode='hold';bell()}
 function reset(pc,ec){if(pc)buildMen(pc,ec);for(const k of ['p','e']){const m=men[k];m.fall=0;hatHome(m)}mode='game';cine=null}
-window.G3={frame,project,fire,intro,finale,reset,get men(){return men}};
+window.G3={frame,draw,bullet,project,fire,intro,finale,reset,get men(){return men}};
 </script>
 
 <script>if("serviceWorker"in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("sw.js")</script></body></html>
