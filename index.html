@@ -19,7 +19,9 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidde
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #app{height:100%;max-width:520px;margin:0 auto;position:relative}
 .screen{height:100%;display:flex;flex-direction:column}
-button{font-family:var(--body);color:var(--fg);cursor:pointer}
+button{font-family:var(--body);color:var(--fg);cursor:pointer;touch-action:manipulation}
+html,body,#app{touch-action:manipulation}
+button:not(:disabled):active{filter:brightness(1.25)}.btn:not(:disabled):active,.moves button:not(:disabled):active{transform:scale(.97)}
 button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .btn{border:0;border-radius:12px;padding:14px 18px;font-size:17px;font-weight:900;background:var(--panel);box-shadow:inset 0 0 0 2px var(--line)}
 .btn.main{background:var(--me);color:#06231f;box-shadow:none}
@@ -339,7 +341,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=39;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=40;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -484,10 +486,12 @@ function updateUI(){const s=S;if(!s)return;const p=s.p,e=s.e,think=s.phase==='th
   const tg=s=>'◎'.repeat(3-broken(s))+'×'.repeat(broken(s));
   $('#pTw').textContent=`的 ${tg(p)}`;$('#eTw').textContent=`的 ${tg(e)}`;
   [['#mvL',-1],['#mvS',0],['#mvR',1]].forEach(([q,d])=>{const b=$(q),l=p.lane+d;b.disabled=!think||l<0||l>2;b.classList.toggle('on',think&&p.next===l)});
-  const box=$('#hand');box.innerHTML='';
-  p.hand.forEach((id,i)=>{const c=CARDS[id],b=document.createElement('button');b.id='hand'+i;b.className='card k-'+c.k+(p.pick===i?' sel':'');
-    b.disabled=!think||p.cantAct||!canUse(id,p.next,'p');b.innerHTML=`<span class="ic">${icon(id)}</span><b>${c.n}</b><small>${c.s}</small>`;
-    b.onclick=()=>pickCard(i);box.appendChild(b)});
+  const box=$('#hand'),hsig=p.hand.join(',');
+  if(box.dataset.hand!==hsig||box.querySelectorAll('.card').length!==p.hand.length){box.innerHTML='';box.dataset.hand=hsig;
+    p.hand.forEach((id,i)=>{const c=CARDS[id],b=document.createElement('button');b.id='hand'+i;b.innerHTML=`<span class="ic">${icon(id)}</span><b>${c.n}</b><small>${c.s}</small>`;
+      b.onclick=()=>pickCard(i);box.appendChild(b)})}
+  else box.querySelectorAll('.pick').forEach(x=>x.remove());
+  p.hand.forEach((id,i)=>{const c=CARDS[id],b=$('#hand'+i);b.className='card k-'+c.k+(p.pick===i?' sel':'');b.disabled=!think||p.cantAct||!canUse(id,p.next,'p')});
   {const ch0=CHARS[sc(p)],pk=think&&p.skillOn&&!p.skillUsed&&ch0&&ch0.pick;box.classList.toggle('picking',!!pk);
     if(pk){const d=document.createElement('div');d.className='pick';pk.rows.forEach(row=>{const side=row==='me'?'p':'e',r=document.createElement('div');r.className='r';
       r.innerHTML='<span>'+(row==='me'?'じぶんの的':sc(p)==='wiz'?'あいてのレーン':'あいての的')+'</span>';
