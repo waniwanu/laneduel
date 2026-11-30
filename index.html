@@ -341,7 +341,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=40;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=41;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -459,7 +459,9 @@ function aiChoose(){const e=S.e,p=S.p;
     else if(sc(e)==='dragon'&&(urgent||r<.2))use=true;
     else if(sc(e)==='thief'&&p.towers[e.next]>0&&P[e.next]<.35&&(broken(e)>0?r<.55:r<.2)){e.skillDirs=[0];use=true}
     else if(e.char==='robo'&&e.copy&&e.copy.kind==='card'&&canUse(e.copy.id,e.next,'e')&&(urgent||r<.35))use=true;
-    if(use){e.skillOn=true;e.pick=null}}
+    if(use){e.skillOn=true;e.pick=null;
+      // カードを出さないので、ガードのつもりで弾の来るレーンに立たないよう、安全なレーンへ動き直す
+      if(['magic','wiz','dragon','ghost'].includes(sc(e))){const opts=[e.lane-1,e.lane,e.lane+1].filter(l=>l>=0&&l<3);e.next=opts.map(l=>({l,v:inc[l]*10+D[l]*5+Math.random()*.5})).sort((x,y)=>x.v-y.v)[0].l}}}
   if(e.cantAct){e.pick=null;e.skillOn=false}}
 
 // ===== 操作 =====
