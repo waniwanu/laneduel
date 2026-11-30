@@ -1,5 +1,5 @@
 // ネットなしでも開けるように、ゲームを iPhone の中に保存しておく
-const C='laneduel-mx20757q',F=['./','index.html','manifest.json','icon-180.png','icon-192.png','icon-512.png'];
+const C='laneduel-mx36e7kz',F=['./','index.html','manifest.json','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F)))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 // ネットにつながる時は新しい版を取りに行き、つながらない時は保存した物を使う
