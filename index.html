@@ -134,7 +134,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
       <button class="btn" id="bDeck">デッキを組む</button>
       <button class="btn" id="bRules">あそびかた</button>
       <p class="note">3本のレーンで読み合う、同時ターンのカードバトル</p>
-      <p class="note" id="streakNote"></p>
+      <p class="note" id="streakNote"></p><p class="note" id="verNote" style="opacity:.45;font-size:11px"></p>
     </div>
   </section>
 
@@ -272,7 +272,8 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-function showStreak(){const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
+const GAME_VER=52;
+function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
   if(r==='win'){STREAK.cur++;const rec=STREAK.cur>STREAK.best;if(rec)STREAK.best=STREAK.cur;t=STREAK.cur+'連勝!'+(rec&&STREAK.cur>1?'　新記録':'')}
@@ -341,7 +342,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=52;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=GAME_VER;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -1009,6 +1010,7 @@ async function rallyDemo(){for(let i=0;i<30&&!window.G3;i++)await wait(100);cons
   s.delayed=[{owner:'e',from:0,lane:1}];s.time=R.think;updateUI();banner('見本: カウンターの打ち返し合い');
   await wait(2200);if(S===s&&s.phase==='think')$('#go').click()}
 if(location.hash==='#rally')setTimeout(rallyDemo,300);
+addEventListener('hashchange',()=>{if(location.hash==='#rally')rallyDemo()});
 </script>
 <script type="module">
 /**
