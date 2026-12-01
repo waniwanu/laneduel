@@ -1001,6 +1001,14 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
     $('#resTitle').textContent=r==='win'?'勝ち':r==='lose'?'負け':'引き分け';$('#resTitle').style.color=r==='win'?COL.me:r==='lose'?COL.foe:COL.fg;
     $('#resText').textContent=why;$('#resStreak').textContent=NET.on?'':countStreak(r);$('#result').hidden=false;(r==='win'?SFX.win:SFX.lose)();updateUI();return}
   s.turn++;startTurn()}
+// 見本: アドレスの最後が #rally なら、野球部どうしのカウンターの打ち返し合いから始まる
+async function rallyDemo(){for(let i=0;i<30&&!window.G3;i++)await wait(100);const old=myChar;myChar='bat';startBattle();myChar=old;
+  S.e.char='bat';$('.hud.foe .who').textContent=CHARS.bat.n;window.G3&&G3.reset('bat','bat');const s=S;
+  while(S===s&&s.phase!=='think')await wait(150);if(S!==s)return;
+  s.p.lane=s.p.next=1;s.e.lane=s.e.next=1;s.p.pick=s.e.pick=null;s.p.skillOn=s.e.skillOn=true;s.p.skillUsed=s.e.skillUsed=false;
+  s.delayed=[{owner:'e',from:0,lane:1}];s.time=R.think;updateUI();banner('見本: カウンターの打ち返し合い');
+  await wait(2200);if(S===s&&s.phase==='think')$('#go').click()}
+if(location.hash==='#rally')setTimeout(rallyDemo,300);
 </script>
 <script type="module">
 /**
