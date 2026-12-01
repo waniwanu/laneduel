@@ -341,7 +341,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=48;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=49;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -1208,6 +1208,12 @@ function bm(geo,mat,x=0,y=0,z=0,par){const m=new THREE.Mesh(geo,mat);m.position.
 function starGeo(R,ri,depth){const sh=new THREE.Shape();for(let i=0;i<10;i++){const q=i*Math.PI/5+Math.PI/2,rr=i%2?ri:R;i?sh.lineTo(Math.cos(q)*rr,Math.sin(q)*rr):sh.moveTo(Math.cos(q)*rr,Math.sin(q)*rr)}
   const g=new THREE.ExtrudeGeometry(sh,{depth,bevelEnabled:true,bevelThickness:depth*.4,bevelSize:R*.08,bevelSegments:1});g.center();return g}
 // 撃つ弾は +z が進む向き。時限弾は向きなしでその場で動く
+let BB_TEX=null;
+function ballTex(){if(BB_TEX)return BB_TEX;BB_TEX=canvasTex(512,256,(c,w,h)=>{c.fillStyle='#f7f5ec';c.fillRect(0,0,w,h);
+  const seam=u=>h/2+h*.27*Math.sin(u*Math.PI*4);c.strokeStyle='#d8323a';c.lineCap='round';
+  for(const off of [-1,1]){c.lineWidth=3;c.beginPath();for(let i=0;i<=200;i++){const u=i/200,x=u*w,y=seam(u)+off*9;i?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()}
+  c.lineWidth=3;for(let i=0;i<64;i++){const u=(i+.5)/64,x=u*w,y=seam(u),dy=(seam(u+.002)-seam(u-.002))/(.004*w),n=Math.hypot(1,dy),nx=-dy/n,ny=1/n;
+    for(const off of [-1,1]){c.beginPath();c.moveTo(x+nx*off*4,y+ny*off*4);c.lineTo(x+nx*off*14+3,y+ny*off*14);c.stroke()}}});return BB_TEX}
 function makeBullet(ch,slow){const g=new THREE.Group(),sp=new THREE.Group();g.add(sp);let anim=()=>{};
   const cyl=(r1,r2,h,n=12)=>new THREE.CylinderGeometry(r1,r2,h,n),sph=(r,n=14)=>new THREE.SphereGeometry(r,n,Math.max(8,n*.7|0));
   if(!slow){
@@ -1215,8 +1221,9 @@ function makeBullet(ch,slow){const g=new THREE.Group(),sp=new THREE.Group();g.ad
       const smk=bmat(0xdddddd,null,{transparent:true,opacity:.45});const puffs=[1,2,3].map(i=>bm(sph(.05+i*.025,8),smk,0,0,-.12-i*.16,sp));anim=t2=>puffs.forEach((p,i)=>{p.position.y=Math.sin(t2/60+i)*.04})}
     else if(ch==='elf'){const sh=bm(cyl(.018,.018,.75,6),bmat(0x8a5a2b),0,0,-.1,sp);sh.rotation.x=Math.PI/2;const hd=bm(new THREE.ConeGeometry(.055,.16,8),bmat(0xe8f0f2,null,{metalness:.8,roughness:.25}),0,0,.33,sp);hd.rotation.x=Math.PI/2;
       const fm=bmat(0x5fd36a,0x1a5a20,{side:THREE.DoubleSide});[0,Math.PI/2].forEach(r=>{const f=bm(new THREE.PlaneGeometry(.12,.16),fm,0,0,-.4,sp);f.rotation.z=r;f.rotation.y=Math.PI/2})}
-    else if(ch==='art'){const m=bmat(0xfffbe6,0xffe7a0,{transparent:true,opacity:.95});const c=bm(new THREE.TorusGeometry(.3,.045,8,24,Math.PI),m,0,0,0,sp);c.rotation.x=Math.PI/2;c.rotation.z=Math.PI;c.scale.set(1,1,.6)}
-    else if(ch==='bat'){bm(sph(.15),bmat(0xfbfbf5),0,0,0,sp);const st=bmat(0xe0313c);[-1,1].forEach(k=>{const r=bm(new THREE.TorusGeometry(.12,.012,6,20,Math.PI*.9),st,k*.06,0,0,sp);r.rotation.y=Math.PI/2;r.rotation.z=k>0?-.45:Math.PI-.45});anim=t2=>{sp.rotation.x=t2/60}}
+    else if(ch==='art'){const m=bmat(0xfffbe6,0xffe7a0,{transparent:true,opacity:.95});const c=bm(new THREE.TorusGeometry(.3,.05,8,28,Math.PI),m,0,0,-.15,sp);c.rotation.x=Math.PI/2;c.scale.set(1,1,.5);
+      const c2=bm(new THREE.TorusGeometry(.26,.025,6,24,Math.PI),bmat(0xffffff,0xffffff,{transparent:true,opacity:.6}),0,0,-.22,sp);c2.rotation.x=Math.PI/2;c2.scale.set(1,1,.4)}
+    else if(ch==='bat'){bm(sph(.15,20),new THREE.MeshStandardMaterial({map:ballTex(),roughness:.7}),0,0,0,sp);anim=t2=>{sp.rotation.x=t2/60;sp.rotation.y=t2/150}}
     else if(ch==='angel'){const f=bm(sph(.15,12),bmat(0xffffff,0xbfd8ff),0,0,0,sp);f.scale.set(.55,.18,1.9);const q=bm(cyl(.01,.01,.6,5),bmat(0xb9d4ff),0,.02,0,sp);q.rotation.x=Math.PI/2;anim=t2=>{sp.rotation.z=Math.sin(t2/90)*.5}}
     else if(ch==='magic'){bm(new THREE.BoxGeometry(.24,.34,.012),bmat(0xffffff),0,0,0,sp);const dm=bm(new THREE.BoxGeometry(.09,.09,.016),bmat(0xe0313c),0,0,0,sp);dm.rotation.z=Math.PI/4;anim=t2=>{sp.rotation.y=t2/70}}
     else if(ch==='wiz'){bm(sph(.14),bmat(0xb07bff,0x7a3cff,{transparent:true,opacity:.85}),0,0,0,sp);const st=bm(starGeo(.11,.05,.03),bmat(0xfff7c2,0xffe27a),0,0,0,sp);anim=t2=>{st.rotation.z=t2/120;st.rotation.y=t2/200}}
@@ -1228,20 +1235,24 @@ function makeBullet(ch,slow){const g=new THREE.Group(),sp=new THREE.Group();g.ad
   }else{
     if(ch==='gun'){bm(cyl(.09,.09,.42),bmat(0xd8323a),0,0,0,sp);bm(cyl(.093,.093,.1),bmat(0xf3e2b8),0,.02,0,sp);const fu=bm(cyl(.012,.012,.16,5),bmat(0x3a2a1a),.03,.28,0,sp);fu.rotation.z=-.4;
       const spk=bm(sph(.045,8),bmat(0xffe066,0xffae00),.07,.36,0,sp);spk.castShadow=false;sp.rotation.z=.35;anim=t2=>{const k=.6+.5*Math.abs(Math.sin(t2/40));spk.scale.set(k,k,k)}}
-    else if(ch==='elf'){const n=bm(sph(.2),bmat(0x9be15d,0x4a9a20),0,0,0,sp);n.scale.set(.85,1,.85);const lf=bm(sph(.1,10),bmat(0x3fae4a,0x15501a),.1,.2,0,sp);lf.scale.set(1.4,.3,.7);lf.rotation.z=-.5;
-      anim=t2=>{const k=1+.12*Math.sin(t2/180);sp.scale.set(k,k,k)}}
+    else if(ch==='elf'){const core=bm(sph(.09,12),bmat(0xfaffe0,0xeaffb0),0,0,0,sp);core.castShadow=false;bm(sph(.19,14),bmat(0xb6ff7a,0x7fe040,{transparent:true,opacity:.35}),0,0,0,sp);
+      const wm=bmat(0xcff8ff,0x8fe8ff,{transparent:true,opacity:.6,side:THREE.DoubleSide});const wings=[];
+      for(const [k,up] of [[-1,1],[1,1],[-1,-1],[1,-1]]){const pv=new THREE.Group();sp.add(pv);const w=bm(new THREE.PlaneGeometry(.3,up>0?.18:.12),wm,k*.16,up*.07,0,pv);w.rotation.z=k*up*.35;w.castShadow=false;wings.push({pv,k})}
+      anim=t2=>{const a=Math.sin(t2/45)*.9;wings.forEach(o=>{o.pv.rotation.y=o.k*a});sp.position.y=Math.sin(t2/260)*.06;core.scale.setScalar(1+.25*Math.sin(t2/120))}}
     else if(ch==='art'){const sm=bmat(0xe9f1ff,0x8aa0c0,{metalness:.8,roughness:.25});bm(new THREE.BoxGeometry(.08,.5,.02),sm,0,-.05,0,sp);const tp=bm(new THREE.ConeGeometry(.057,.14,4),sm,0,-.37,0,sp);tp.rotation.y=Math.PI/4;tp.rotation.x=Math.PI;
       bm(new THREE.BoxGeometry(.3,.05,.06),bmat(0xffc94d,0x6a4a00,{metalness:.7}),0,.22,0,sp);bm(cyl(.025,.025,.16,8),bmat(0x6b3b1a),0,.32,0,sp);bm(sph(.04,8),bmat(0xffc94d,0x6a4a00),0,.42,0,sp);
       anim=t2=>{sp.rotation.y=t2/500;sp.rotation.z=Math.sin(t2/300)*.2}}
-    else if(ch==='bat'){bm(sph(.2),bmat(0xfbfbf5),0,0,0,sp);const st=bmat(0xe0313c);[-1,1].forEach(k=>{const r=bm(new THREE.TorusGeometry(.16,.015,6,20,Math.PI*.9),st,k*.08,0,0,sp);r.rotation.y=Math.PI/2;r.rotation.z=k>0?-.45:Math.PI-.45});anim=t2=>{sp.rotation.x=t2/300;sp.rotation.y=t2/500}}
+    else if(ch==='bat'){bm(sph(.2,22),new THREE.MeshStandardMaterial({map:ballTex(),roughness:.7}),0,0,0,sp);anim=t2=>{sp.rotation.x=t2/300;sp.rotation.y=t2/500}}
     else if(ch==='angel'){const r=bm(new THREE.TorusGeometry(.22,.04,10,28),bmat(0xffe27a,0xffc94d,{metalness:.6,roughness:.3}),0,0,0,sp);r.rotation.x=Math.PI/2;anim=t2=>{sp.rotation.z=Math.sin(t2/400)*.35;sp.rotation.y=t2/600}}
     else if(ch==='magic'){const wm=bmat(0xffffff,0x606060);const b=bm(sph(.12,12),wm,0,0,0,sp);b.scale.set(.85,.85,1.4);bm(sph(.08,10),wm,0,.1,.13,sp);const bk=bm(new THREE.ConeGeometry(.025,.06,6),bmat(0xffb347),0,.1,.22,sp);bk.rotation.x=Math.PI/2;
       const wing=k=>{const pv=new THREE.Group();pv.position.set(k*.08,.04,0);sp.add(pv);const w=bm(new THREE.BoxGeometry(.28,.015,.16),wm,k*.14,0,0,pv);return pv};const L=wing(-1),Rr=wing(1);
       anim=t2=>{const a=Math.sin(t2/70)*.7;L.rotation.z=-a;Rr.rotation.z=a;sp.position.y=Math.sin(t2/160)*.05;sp.rotation.y=t2/900}}
     else if(ch==='wiz'){const st=bm(starGeo(.26,.11,.06),bmat(0xffe95c,0xffc400),0,0,0,sp);anim=t2=>{st.rotation.z=t2/400;st.rotation.y=Math.sin(t2/500)*.6}}
     else if(ch==='dragon'){const lm=bmat(0x4a1710,0xff4a00);const r=bm(new THREE.DodecahedronGeometry(.21,0),lm,0,0,0,sp);anim=t2=>{lm.emissiveIntensity=.35+.35*Math.sin(t2/200);r.rotation.y=t2/900}}
-    else if(ch==='ghost'){bm(sph(.17),bmat(0x9fe2ff,0x3fb6ff,{transparent:true,opacity:.8}),0,0,0,sp);const tl=bm(new THREE.ConeGeometry(.15,.4,10),bmat(0x7fd0ff,0x2a9fff,{transparent:true,opacity:.55}),0,.28,0,sp);
-      anim=t2=>{tl.rotation.z=Math.sin(t2/90)*.4;sp.position.y=Math.sin(t2/200)*.05}}
+    else if(ch==='ghost'){const sm=bmat(0xf4f8ff,0x8fa8d8,{transparent:true,opacity:.92});bm(new THREE.SphereGeometry(.16,16,10,0,Math.PI*2,0,Math.PI/2),sm,0,.08,0,sp);bm(cyl(.16,.2,.18,16,1,true),sm,0,-.01,0,sp).material.side=THREE.DoubleSide;
+      for(let i=0;i<6;i++){const q=i/6*Math.PI*2,h=bm(new THREE.ConeGeometry(.055,.09,6),sm,Math.cos(q)*.15,-.13,Math.sin(q)*.15,sp);h.rotation.x=Math.PI}
+      const em=bmat(0x1d1824);bm(sph(.03,8),em,-.06,.1,-.15,sp);bm(sph(.03,8),em,.06,.1,-.15,sp);const mo=bm(sph(.025,8),em,0,.03,-.155,sp);mo.scale.set(1,1.4,.5);
+      anim=t2=>{sp.position.y=Math.sin(t2/220)*.07;sp.rotation.z=Math.sin(t2/300)*.15}}
     else if(ch==='robo'){const bdm=bmat(0xb9c2d0,null,{metalness:.6,roughness:.35});bm(cyl(.08,.08,.36),bdm,0,.04,0,sp);const nose=bm(new THREE.ConeGeometry(.08,.16,12),bdm,0,-.22,0,sp);nose.rotation.x=Math.PI;
       const fm=bmat(0x6b7a92);[0,1,2,3].forEach(i=>{const fn=bm(new THREE.BoxGeometry(.012,.12,.1),fm,0,.2,0,sp);fn.rotation.y=i*Math.PI/2;fn.position.set(Math.sin(i*Math.PI/2)*.09,.2,Math.cos(i*Math.PI/2)*.09)});
       const lmp=bmat(0xff2d3c,0xff2d3c);const l=bm(sph(.035,8),lmp,0,.0,.08,sp);anim=t2=>{lmp.emissiveIntensity=Math.floor(t2/250)%2?0:1.2;sp.rotation.y=t2/800}}
