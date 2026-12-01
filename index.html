@@ -341,7 +341,7 @@ function newSide(d){const deck=shuffle(expand(d));return{lane:1,next:1,hp:R.hp,t
 const LOG={game:null,db:null};
 (async()=>{try{if(window.claude&&claude.use){LOG.db=await claude.use("db")}}catch(_){}})();
 function snapSide(q,id){return{hide:q.hide||0,lane:q.lane,next:q.next,hp:q.hp,towers:q.towers.slice(),card:id||null}}
-function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=47;rec.online=NET.on?NET.role:null;
+function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=48;rec.online=NET.on?NET.role:null;
   try{const a=JSON.parse(localStorage.getItem('laneduel_log')||'[]');a.push(rec);localStorage.setItem('laneduel_log',JSON.stringify(a.slice(-200)))}catch(_){}
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
@@ -713,15 +713,23 @@ function apply(targetKey,lane,pl,dmg,src){src=src||{};const s=S[targetKey],q=PW(
 function guarded(side,lane){return !!(S[side].mirror&&S[side].mirror.lane===lane)||S.portals.some(po=>[po.a,po.b].some(z=>z.side===side&&z.lane===lane))}
 // ポータル: 入った弾は、もう片方から飛び出す。同じ側の的どうしなら向きが反対に、自分と相手の的なら同じ向きのまま。
 // 出てきた弾は、出口の側のキャラには当たらない(上を通り過ぎる)
+// ワープの出口から出た弾(出口側の弾として飛ぶ)が、真ん中で待っている向かいの時限弾と同じ所を通るか
+function warpHit(owner,from,lane){if(lane<0||lane>2)return null;for(const a of [...new Set([S.delayed,S.fresh].filter(Boolean))]){const d=a.find(d=>d.owner!==owner&&d.from+d.lane===from+lane);if(d)return{d,a}}return null}
+function warpClashFx(m){const M=PW(m);SFX.guard();SFX.tower();S.shake=10;S.stop=120;S.flash=.6;S.flashCol='#ffffff';burst(M.x,M.y,'#ffffff');shards(M.x,M.y,'#e0aaff');sparks(M.x,M.y,COL.gold,12);updateUI()}
 function portalHop(tk,lane,ex,dmg,from,slow){const A=tgtScr(tk,lane);SFX.delay();burst(A.x,A.y,'#c77dff');sparks(A.x,A.y,'#e0aaff',12);
   const same=ex.side===tk,d=lane-(from??lane),os=ex.side==='p'?'e':'p',to=ex.lane+d;
   S.L&&(S.L.warps=S.L.warps||[]).push({from:{side:tk,lane},to:ex,flip:same,out:{side:os,lane:to},slow:!!slow});
   // スロー弾はスローのまま出てくる: 出口から真ん中まで進んで待ち、次のターンの最後に届く(撃ち落とせる)
   if(slow){S.extra.push(wait(150).then(()=>{const w=tgtW(ex.side,ex.lane),B=PW(w);burst(B.x,B.y,'#c77dff');SFX.delay();
     const st={x:w.x,y:WD.gun,z:w.z};if(to<0||to>2){const pl=plan(os,to,ex.lane);return fx(1100,k=>slowAt(lerpW(st,pl.w,k),ex.side))}
-    const nd={owner:ex.side,from:ex.lane,lane:to,warped:true};return fx(1100,k=>slowAt(lerpW(st,slowMid(nd),k),ex.side)).then(()=>{S.delayed.push(nd)})}));return}
+    const nd={owner:ex.side,from:ex.lane,lane:to,warped:true},hh=warpHit(ex.side,ex.lane,to);
+    if(hh){hh.a.splice(hh.a.indexOf(hh.d),1);S.L&&(S.L.warpClash=S.L.warpClash||[]).push({owner:ex.side,from:ex.lane,lane:to,slow:true,hit:{owner:hh.d.owner,from:hh.d.from,lane:hh.d.lane}});
+      return fx(1100,k=>{slowAt(lerpW(st,slowMid(nd),k),ex.side);slowAt(slowMid(hh.d),hh.d.owner)}).then(()=>warpClashFx(slowMid(nd)))}
+    return fx(1100,k=>slowAt(lerpW(st,slowMid(nd),k),ex.side)).then(()=>{S.delayed.push(nd)})}));return}
   S.extra.push(wait(150).then(()=>{const w=tgtW(ex.side,ex.lane),B=PW(w);burst(B.x,B.y,'#c77dff');
-    SFX.shot();const st={x:w.x,y:WD.gun,z:w.z},pl=plan(os,to,ex.lane);
+    SFX.shot();const st={x:w.x,y:WD.gun,z:w.z},pl=plan(os,to,ex.lane),hh=warpHit(ex.side,ex.lane,to);
+    if(hh){hh.a.splice(hh.a.indexOf(hh.d),1);const m=slowMid(hh.d);S.L&&(S.L.warpClash=S.L.warpClash||[]).push({owner:ex.side,from:ex.lane,lane:to,hit:{owner:hh.d.owner,from:hh.d.from,lane:hh.d.lane}});
+      return fx(300,k=>{slowAt(m,hh.d.owner);const wa=lerpW(st,m,k),A=PW(wa),T=PW(lerpW(st,m,Math.max(0,k-.2)));ball(A.x,A.y,'#e0aaff',T,A.s,tk==='p'?'e':'p',wa,st)}).then(()=>warpClashFx(m))}
     return streak3(st,pl.w,520,'#e0aaff',tk==='p'?'e':'p').then(()=>apply(os,to,pl,dmg,{from:ex.lane,noWarp:true}))}))}
 // 鏡: 弾を撃った相手のレーンへまっすぐ跳ね返す
 function mirrorBounce(tk,lane,from,dmg){const shooter=tk==='p'?'e':'p',A=tgtScr(tk,lane);SFX.guard();tone(1760,.25,'sine',.05);burst(A.x,A.y,'#e8fbff');sparks(A.x,A.y,'#ffffff',14);
