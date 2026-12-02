@@ -201,7 +201,7 @@ const R={hp:2,tower:1,shot:[1,1],delay:[1,1],heal:1,deckSize:6,maxSame:1,turns:2
 const CARDS={
   sF:{n:'撃つ',s:'まっすぐ',k:'shot',d:0}, sL:{n:'撃つ',s:'左ななめ',k:'shot',d:-1}, sR:{n:'撃つ',s:'右ななめ',k:'shot',d:1},
   dF:{n:'スロー弾',s:'まっすぐ',k:'delay',d:0}, dL:{n:'スロー弾',s:'左ななめ',k:'delay',d:-1}, dR:{n:'スロー弾',s:'右ななめ',k:'delay',d:1},
-  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, dy:{n:'ダイナマイト',s:'2ターン後に爆発',k:'dyn'}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge',off:true}, rp:{n:'修理',s:'的を直す',k:'repair'},
+  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, dy:{n:'ダイナマイト',s:'2ターン後に爆発',k:'dyn',off:true}, hv:{n:'重いスロー弾',s:'まっすぐ・2ターン後',k:'delay',d:0,heavy:true}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge',off:true}, rp:{n:'修理',s:'的を直す',k:'repair'},
   hl:{n:'回復',s:'HP+'+R.heal,k:'heal',off:true},
 };
 const ORDER=Object.keys(CARDS).filter(k=>!CARDS[k].off);
@@ -211,7 +211,7 @@ const COL={me:'#38e1c6',foe:'#ff5d7a',gold:'#ffc94d',guard:'#7fb2ff',heal:'#7be0
 const KCOL={shot:COL.me,delay:COL.gold,guard:COL.guard,heal:COL.heal,repair:COL.rep,charge:'#c58bff',dyn:'#ff6a3d'};
 
 function dirWord(d){return d===0?'まっすぐ前のレーン':d<0?'ひとつ左のレーン':'ひとつ右のレーン'}
-function desc(id){const c=CARDS[id];switch(c.k){
+function desc(id){const c=CARDS[id];if(c.heavy)return'まっすぐ前のレーンへ。2ターン後に届き、体に当たれば2ダメージ。撃ち落とせる。';switch(c.k){
   case'shot':return `${dirWord(c.d)}へすぐ届く弾。スロー弾も撃ち落とせる。`;
   case'delay':return `${dirWord(c.d)}へ。次のターンに届く。スロー弾どうしは相殺。`;
   case'guard':return'このターン、自分のレーンへの攻撃をすべて防ぐ。';
@@ -276,7 +276,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=65;
+const GAME_VER=66;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -393,12 +393,12 @@ function netQuit(){const room=NET.room;if(room)netSend({t:'bye'},room);netClose(
 function netRematch(){NET.g++;startBattle()}
 // 盤面を送れる形にする(部屋を作った側から見た向き)
 function netSnap(){const q=k=>{const o=S[k];return{lane:o.lane,hp:o.hp,towers:o.towers.slice(),skillUsed:o.skillUsed,hide:o.hide,mirror:o.mirror,awed:o.awed,lastAct:o.lastAct,copy:o.copy,charged:!!o.charged}};
-  return{p:q('p'),e:q('e'),delayed:S.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,inv:!!d.inv})),portals:S.portals.map(po=>({owner:po.owner,a:po.a,b:po.b,until:po.until})),stars:S.stars.map(x=>({...x})),ot:S.ot||0,otEnd:S.otEnd||0}}
+  return{p:q('p'),e:q('e'),delayed:S.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,inv:!!d.inv,heavy:!!d.heavy,wait:d.wait||0})),portals:S.portals.map(po=>({owner:po.owner,a:po.a,b:po.b,until:po.until})),stars:S.stars.map(x=>({...x})),ot:S.ot||0,otEnd:S.otEnd||0}}
 // 部屋を作った側の盤面を、左右と自分・相手を入れかえて写す
 function netApply(sn){const sw=k=>k==='p'?'e':'p';if(sn.ot!=null){S.ot=sn.ot;S.otEnd=sn.otEnd}
   for(const k of ['p','e']){const a=sn[sw(k)],o=S[k];o.lane=mirL(a.lane);o.hp=a.hp;o.towers=a.towers.slice().reverse();o.skillUsed=a.skillUsed;o.hide=a.hide||0;
     o.mirror=a.mirror?{lane:mirL(a.mirror.lane),until:a.mirror.until}:null;o.awed=a.awed;o.lastAct=a.lastAct;o.copy=a.copy;o.charged=!!a.charged;o.cantAct=o.awed===S.turn}
-  S.delayed=sn.delayed.map(d=>({owner:sw(d.owner),from:mirL(d.from),lane:mirL(d.lane),inv:!!d.inv}));
+  S.delayed=sn.delayed.map(d=>({owner:sw(d.owner),from:mirL(d.from),lane:mirL(d.lane),inv:!!d.inv,...(d.heavy?{heavy:true,wait:d.wait||0}:{})}));
   S.portals=sn.portals.map(po=>({owner:sw(po.owner),a:mirT([po.a])[0],b:mirT([po.b])[0],until:po.until}));
   S.stars=sn.stars.map(x=>({...x,owner:sw(x.owner),side:sw(x.side),lane:mirL(x.lane)}));
   const p=S.p;if(Math.abs(p.next-p.lane)>1)p.next=p.lane;if(p.cantAct){p.pick=null;p.skillOn=false}}
@@ -437,7 +437,7 @@ function aiChoose(){const e=S.e,p=S.p;
   S.delayed.forEach(d=>{if(d.owner==='e')P[d.lane]*=.35});
   const sum=P.reduce((a,b)=>a+b,0);P=P.map(v=>v/sum);
   const D=[0,0,0];for(let pl=0;pl<3;pl++)if(P[pl]>0)[-1,0,1].forEach(dd=>{const t=pl+dd;if(t>=0&&t<3)D[t]+=P[pl]*.22});
-  const inc=[0,0,0];S.delayed.forEach(d=>{if(d.owner==='p'&&!d.inv)inc[d.lane]++});S.stars.forEach(st=>{if(st.side==='e'&&st.land===S.turn)inc[st.lane]++});
+  const inc=[0,0,0];S.delayed.forEach(d=>{if(d.owner==='p'&&!d.inv&&!(d.wait>0))inc[d.lane]+=d.heavy?2:1});S.stars.forEach(st=>{if(st.side==='e'&&st.land===S.turn)inc[st.lane]++});
   let best=null;
   for(const m of [e.lane-1,e.lane,e.lane+1]){if(m<0||m>2)continue;
     for(let ci=0;ci<e.hand.length;ci++){const id=ci<0?null:e.hand[ci],c=id?CARDS[id]:null;
@@ -672,7 +672,7 @@ function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
   const PRZ=think&&p.skillOn&&!p.skillUsed&&CHARS[sc(p)].bend&&p.skillDirs.length?p.skillDirs[0]:null;
   // 真ん中で待っているスロー弾と、次のターンに届く点
   s.delayed.forEach(d=>{if(d.inv&&d.owner==='e')return;const m=slowMid(d),tk=d.owner==='p'?'e':'p',b=tgtW(tk,d.lane);
-    line3(m,b,COL.gold,2,[3,7],PRZ!=null?.15:d.inv?.3:.6,-t/40);const M=PW(m);ctx.save();if(d.inv)ctx.globalAlpha=.4+.15*Math.sin(t/200);const br=slowBall(M.x,M.y,COL.gold,t,M.s,d.owner,m);if(br)fuseBadge(M.x,M.y,br);ctx.restore();
+    line3(m,b,COL.gold,2,[3,7],PRZ!=null?.15:d.inv?.3:.6,-t/40);const M=PW(m);ctx.save();if(d.inv)ctx.globalAlpha=.4+.15*Math.sin(t/200);const hc=d.heavy?'#ff5a3a':COL.gold;if(d.heavy){ctx.save();ctx.strokeStyle=hc;ctx.lineWidth=3;ctx.shadowColor=hc;ctx.shadowBlur=14;ctx.beginPath();ctx.arc(M.x,M.y,Math.max(12,.5*M.s),0,7);ctx.stroke();ctx.restore()}const br=slowBall(M.x,M.y,hc,t,M.s,d.owner,m);if(br)fuseBadge(M.x,M.y,br,(d.wait||0)+1,hc);ctx.restore();
     if(think&&PRZ==null){const B=PW(b);reticle(B.x,B.y,COL.gold,t,'',Math.max(14,.75*B.s))}});
   // 選んでいるカードの予告(銃口から的まで一直線)
   if(pcard&&(pcard.k==='shot'||pcard.k==='delay')){const st=gunW('p',p.next),en=tgtW('e',ptl),E=PW(en);
@@ -862,9 +862,9 @@ const SLOW_ART={
     const on=Math.floor(t/250)%2===0;ctx.fillStyle=on?'#ff2d3c':'#5a1a20';if(on){ctx.shadowColor='#ff2d3c';ctx.shadowBlur=12}pth(()=>ctx.arc(0,r*.2,r*.2,0,7));ctx.fill()}
 };
 // 時限弾の「あと1」の札
-function fuseBadge(x,y,r){const R=Math.max(7,r*.55);ctx.save();ctx.fillStyle='rgba(20,16,30,.85)';ctx.strokeStyle=COL.gold;ctx.lineWidth=2;
-  ctx.beginPath();ctx.arc(x+r*1.05,y-r*1.05,R,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=COL.gold;ctx.font='900 '+(R*1.3|0)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.fillText('1',x+r*1.05,y-r*1.05+1);ctx.restore()}
+function fuseBadge(x,y,r,n=1,col=COL.gold){const R=Math.max(7,r*.55);ctx.save();ctx.fillStyle='rgba(20,16,30,.85)';ctx.strokeStyle=col;ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(x+r*1.05,y-r*1.05,R,0,7);ctx.fill();ctx.stroke();ctx.fillStyle=col;ctx.font='900 '+(R*1.3|0)+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(String(n),x+r*1.05,y-r*1.05+1);ctx.restore()}
 function ball(x,y,col,tail,s=40,who,w,tw){const ch=bChar(who);if(ch&&SHOT_ART[ch]){const r=Math.max(5,Math.min(15,.28*s)),a=tail?Math.atan2(y-tail.y,x-tail.x):-Math.PI/2,in3=w&&window.G3&&G3.bullet;
     ctx.save();ctx.lineCap='round';if(tail){ctx.strokeStyle=hexA(col,in3?.35:.45);ctx.lineWidth=r*(in3?.6:.9);ctx.beginPath();ctx.moveTo(tail.x,tail.y);ctx.lineTo(x,y);ctx.stroke()}
     if(in3){const rr=Math.max(8,Math.min(37,.5*s));ctx.strokeStyle=hexA(col,.7);ctx.lineWidth=2.5;ctx.shadowColor=col;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.stroke();ctx.restore();G3.bullet(ch,false,w,tw,ctx.globalAlpha);return}
@@ -936,7 +936,7 @@ function launchAnim(d){window.G3&&G3.fire(d.owner,d.from);const a=slowStart(d),m
   if(ob==null)return fx(1100,k=>slowAt(lerpW(a,m,k),d.owner));const o=slowMid({...d,lane:ob});
   return fx(800,k=>slowAt(lerpW(a,o,k),d.owner)).then(()=>{const Q=PW(o);sparks(Q.x,Q.y,WIND_COL,10);tone(1700,.12,'sine',.04);return fx(380,k=>slowAt(lerpW(o,m,ease(k)),d.owner))})}
 function dropAnim(d){const tk=d.owner==='p'?'e':'p',pl=plan(tk,d.lane,d.from),m=slowMid(d);
-  return fx(900,k=>slowAt(lerpW(m,pl.w,k*k),d.owner)).then(()=>{const r=apply(tk,d.lane,pl,R.delay,{from:d.from,slow:true});if(d.pierce&&r!=='countered')return pierceOn(tk,d.lane,pl,COL.gold)})}
+  return fx(900,k=>slowAt(lerpW(m,pl.w,k*k),d.owner)).then(()=>{const r=apply(tk,d.lane,pl,d.heavy?[2,1]:R.delay,{from:d.from,slow:true});if(d.pierce&&r!=='countered')return pierceOn(tk,d.lane,pl,COL.gold)})}
 
 async function flushExtra(){while(S&&S.extra&&S.extra.length){await Promise.all(S.extra.splice(0));await wait(200)}}
 function bendL(key,lane){const pr=S.prism;return pr&&pr.owner!==key?tgt(pr.owner,lane,pr.d):lane}
@@ -995,7 +995,7 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
   const shots=[],slows=[];
   for(const [q,id,key] of [[p,pc,'p'],[e,ec,'e'],[p,pc2,'p'],[e,ec2,'e']]){if(!id||q.hp<=0)continue;const c=CARDS[id];
     if(c.k==='shot'){const lane=bendL(key,tgt(key,q.lane,c.d));shots.push({key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane)})}
-    if(c.k==='delay'){const lane=bendL(key,tgt(key,q.lane,c.d));slows.push({owner:key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane)})}}
+    if(c.k==='delay'){const lane=bendL(key,tgt(key,q.lane,c.d));slows.push({owner:key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane),...(c.heavy?{heavy:true,wait:1}:{})})}}
   for(const [q,key] of [[p,'p'],[e,'e']])if(q.skillOn&&q.hp>0&&(sc(q)==='elf'||sc(q)==='art'||sc(q)==='ghost'))q.skillDirs.forEach(d=>{const lane=bendL(key,tgt(key,q.lane,d));if(sc(q)==='ghost')slows.push({owner:key,from:q.lane,lane,inv:true,hit:interceptOf(key,q.lane,lane)});else if(sc(q)==='elf')slows.push({owner:key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane)});else shots.push({key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane),extra:true,pierce:true})});
   const downs=[...shots.filter(x=>x.hit),...slows.filter(d=>d.hit).map(d=>({key:d.owner,from:d.from,lane:d.lane,hit:d.hit,slow:true}))];
   L.shots=shots.map(x=>({key:x.key,from:x.from,lane:x.lane,sum:x.from+x.lane,shotDown:x.hit&&x.hit!=='clash'?{owner:x.hit.owner,from:x.hit.from,lane:x.hit.lane}:null}));
@@ -1024,7 +1024,7 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
   if(jobs.length){await Promise.all(jobs);await wait(350)}if(S!==s)return;
   await flushExtra();if(S!==s)return;
   // 6. 前のターンのスロー弾が届く(ターンの最後)
-  const landing=s.delayed;s.delayed=fresh;s.fresh=null;
+  const landing=s.delayed.filter(d=>!(d.wait>0)),hold=s.delayed.filter(d=>d.wait>0);hold.forEach(d=>d.wait--);s.delayed=[...hold,...fresh];s.fresh=null;
   if(landing.length){await Promise.all(landing.map(dropAnim));await wait(300);if(S!==s)return}
   {const due=s.stars.filter(st=>st.land===s.turn);if(due.length){s.stars=s.stars.filter(st=>st.land!==s.turn);L.stars=due.map(st=>({owner:st.owner,side:st.side,lane:st.lane}));
     await Promise.all(due.map(starAnim));await wait(300);if(S!==s)return}}
