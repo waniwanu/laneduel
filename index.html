@@ -273,7 +273,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=58;
+const GAME_VER=59;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -350,7 +350,13 @@ function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=
 function tgt(side,from,d){return side==='p'?from+d:from-d}
 function canUse(id,from,side){const c=CARDS[id];if(c.k==='shot'||c.k==='delay'){const t=tgt(side,from,c.d);return t>=0&&t<=2}return true}
 function broken(s){return s.towers.filter(t=>t<=0).length}
-function lost(s){return s.hp<=0||broken(s)>=3}
+let OT_MODE='A';const OT_MAX=5,OT_TURNS=5;
+function lost(s){return s.hp<=0||(!(S&&S.ot&&OT_MODE==='B')&&broken(s)>=3)}
+async function startOT(s){s.ot=(s.ot||0)+1;s.otEnd=s.turn+OT_TURNS;
+  for(const q of [s.p,s.e]){q.hp=1;q.towers=OT_MODE==='A'?[0,1,2].map(l=>l===q.lane?R.tower:0):[0,0,0];q.guard=false;q.mirror=null;q.counter=false}
+  s.delayed=[];s.portals=[];s.stars=[];s.flash=.5;s.flashCol='#ffc94d';
+  S.L&&(S.L.ot=s.ot);banner((s.ot>1?'再延長戦':'延長戦')+'！ HP1'+(OT_MODE==='A'?'・的1つ':'・的なし'));updateUI();
+  await wait(1400);if(S!==s)return;s.turn++;startTurn()}
 function score(s){return Math.max(0,s.hp)+s.towers.reduce((a,b)=>a+Math.max(0,b),0)}
 
 // ===== 友達との対戦 =====
@@ -384,9 +390,9 @@ function netQuit(){const room=NET.room;if(room)netSend({t:'bye'},room);netClose(
 function netRematch(){NET.g++;startBattle()}
 // 盤面を送れる形にする(部屋を作った側から見た向き)
 function netSnap(){const q=k=>{const o=S[k];return{lane:o.lane,hp:o.hp,towers:o.towers.slice(),skillUsed:o.skillUsed,hide:o.hide,mirror:o.mirror,awed:o.awed,lastAct:o.lastAct,copy:o.copy}};
-  return{p:q('p'),e:q('e'),delayed:S.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,inv:!!d.inv})),portals:S.portals.map(po=>({owner:po.owner,a:po.a,b:po.b,until:po.until})),stars:S.stars.map(x=>({...x}))}}
+  return{p:q('p'),e:q('e'),delayed:S.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,inv:!!d.inv})),portals:S.portals.map(po=>({owner:po.owner,a:po.a,b:po.b,until:po.until})),stars:S.stars.map(x=>({...x})),ot:S.ot||0,otEnd:S.otEnd||0}}
 // 部屋を作った側の盤面を、左右と自分・相手を入れかえて写す
-function netApply(sn){const sw=k=>k==='p'?'e':'p';
+function netApply(sn){const sw=k=>k==='p'?'e':'p';if(sn.ot!=null){S.ot=sn.ot;S.otEnd=sn.otEnd}
   for(const k of ['p','e']){const a=sn[sw(k)],o=S[k];o.lane=mirL(a.lane);o.hp=a.hp;o.towers=a.towers.slice().reverse();o.skillUsed=a.skillUsed;o.hide=a.hide||0;
     o.mirror=a.mirror?{lane:mirL(a.mirror.lane),until:a.mirror.until}:null;o.awed=a.awed;o.lastAct=a.lastAct;o.copy=a.copy;o.cantAct=o.awed===S.turn}
   S.delayed=sn.delayed.map(d=>({owner:sw(d.owner),from:mirL(d.from),lane:mirL(d.lane),inv:!!d.inv}));
@@ -416,7 +422,7 @@ function startBattle(){LOG.game=Date.now().toString(36);S={turn:1,phase:'intro',
 function startTurn(){const s=S;s.phase='think';s.prism=null;s.time=R.think;s.p.next=s.p.lane;s.p.pick=null;s.p.label=s.e.label=null;for(const q of [s.p,s.e]){q.skillOn=false;q.skillDirs=[];q.skillT=[];q.counter=false;q.cantAct=q.awed===s.turn;if(q.mirror&&q.mirror.until<s.turn)q.mirror=null}
   s.p.copy=s.e.lastAct||null;s.e.copy=s.p.lastAct||null;
   s.portals=s.portals.filter(po=>po.until>=s.turn);if(NET.on){s.e.pick=null;s.e.skillOn=false}else aiChoose();
-  banner(s.p.cantAct?'威圧! カードが使えない':s.turn===R.turns?'FINAL TURN':'TURN '+s.turn);SFX.turn();updateUI()}
+  banner(s.p.cantAct?'威圧! カードが使えない':s.ot?(s.ot>1?'再延長 ':'延長 ')+(s.turn-s.otEnd+OT_TURNS)+'/'+OT_TURNS:s.turn===R.turns?'FINAL TURN':'TURN '+s.turn);SFX.turn();updateUI()}
 
 // ===== 相手の考え =====
 // 的を1つ壊す価値 / キャラに1発当てる価値(とどめなら非常に大きい)
@@ -997,11 +1003,13 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
   // 6. 勝ち負け
   L.after={p:{hp:p.hp,towers:p.towers.slice()},e:{hp:e.hp,towers:e.towers.slice()}};logTurn(L);
   const pl=lost(p),el=lost(e);
-  if(pl||el||s.turn>=R.turns){s.phase='over';let r,why;
+  const tEnd=s.ot?s.turn>=s.otEnd:s.turn>=R.turns,tie=(pl&&el)||(!pl&&!el&&tEnd&&score(p)===score(e));
+  if(tie&&(s.ot||0)<OT_MAX){await wait(500);if(S!==s)return;return startOT(s)}
+  if(pl||el||tEnd){s.phase='over';let r,why;
     if(pl&&el){r='draw';why='おたがいに同時に倒れた。'}
-    else if(el){r='win';why=e.hp<=0?'相手に2回当てた。':'相手の的を3つ全部壊した。'}
-    else if(pl){r='lose';why=p.hp<=0?'2回当てられた。':'的を3つ全部壊された。'}
-    else{const a=score(p),b=score(e);r=a>b?'win':a<b?'lose':'draw';why=`${R.turns}ターン終了。残りのHP+的の数で ${a} 対 ${b}。`}
+    else if(el){r='win';why=s.ot?(e.hp<=0?'延長戦で先に当てた。':'延長戦で相手の的を壊した。'):e.hp<=0?'相手に2回当てた。':'相手の的を3つ全部壊した。'}
+    else if(pl){r='lose';why=s.ot?(p.hp<=0?'延長戦で先に当てられた。':'延長戦で的を壊された。'):p.hp<=0?'2回当てられた。':'的を3つ全部壊された。'}
+    else{const a=score(p),b=score(e);r=a>b?'win':a<b?'lose':'draw';why=s.ot?'延長戦でも決着がつかなかった。':`${R.turns}ターン終了。残りのHP+的の数で ${a} 対 ${b}。`}
     await wait(400);if(S!==s)return;
     if(window.G3){await G3.finale(r,r==='win'?['e']:r==='lose'?['p']:pl&&el?['p','e']:[]);if(S!==s)return}
     $('#resTitle').textContent=r==='win'?'勝ち':r==='lose'?'負け':'引き分け';$('#resTitle').style.color=r==='win'?COL.me:r==='lose'?COL.foe:COL.fg;
