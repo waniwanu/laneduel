@@ -212,7 +212,7 @@ const KCOL={shot:COL.me,delay:COL.gold,guard:COL.guard,heal:COL.heal,repair:COL.
 
 function dirWord(d){return d===0?'まっすぐ前のレーン':d<0?'ひとつ左のレーン':'ひとつ右のレーン'}
 function desc(id){const c=CARDS[id];switch(c.k){
-  case'shot':return `${dirWord(c.d)}へすぐ届く弾。撃つターンは足を止める(動けない)。スロー弾も撃ち落とせる。`;
+  case'shot':return `${dirWord(c.d)}へすぐ届く弾。スロー弾も撃ち落とせる。`;
   case'delay':return `${dirWord(c.d)}へ。次のターンに届く。スロー弾どうしは相殺。`;
   case'guard':return'このターン、自分のレーンへの攻撃をすべて防ぐ。';
   case'heal':return`HP+${R.heal}。`;
@@ -275,7 +275,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=63;
+const GAME_VER=64;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -350,7 +350,7 @@ function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
 function tgt(side,from,d){return side==='p'?from+d:from-d}
-function canUse(id,from,side){const c=CARDS[id];if(c.k==='shot'&&S&&S[side]&&from!==S[side].lane)return false;if(c.k==='charge'){const q=S&&S[side];return !!q&&!q.charged}if(c.k==='shot'||c.k==='delay'){const t=tgt(side,from,c.d);return t>=0&&t<=2}return true}
+function canUse(id,from,side){const c=CARDS[id];if(c.k==='charge'){const q=S&&S[side];return !!q&&!q.charged}if(c.k==='shot'||c.k==='delay'){const t=tgt(side,from,c.d);return t>=0&&t<=2}return true}
 function broken(s){return s.towers.filter(t=>t<=0).length}
 let OT_MODE='A';const OT_MAX=0,OT_TURNS=5;
 function lost(s){return s.hp<=0||(!(S&&S.ot&&OT_MODE==='B')&&broken(s)>=3)}
@@ -488,7 +488,7 @@ function setMove(d){const s=S;if(!s||s.phase!=='think')return;if(Math.abs(d)>1)r
   if(l!==s.p.lane)for(const k of ['pick2','pick'])if(s.p[k]!=null&&CARDS[s.p.hand[s.p[k]]].k==='charge')s.p[k]=null;
   if(s.p.pick2!=null&&!canUse(s.p.hand[s.p.pick2],l,'p'))s.p.pick2=null;
   if(s.p.pick!=null&&!canUse(s.p.hand[s.p.pick],l,'p')){s.p.pick=s.p.pick2;s.p.pick2=null}SFX.tick();updateUI()}
-function pickCard(i){const s=S;if(!s||s.phase!=='think'||i>=s.p.hand.length)return;const st=CARDS[s.p.hand[i]].k==='shot';if(!canUse(s.p.hand[i],st?s.p.lane:s.p.next,'p'))return;if(st&&s.p.pick!==i){s.p.next=s.p.lane;if(s.p.pick2!=null&&!canUse(s.p.hand[s.p.pick2],s.p.lane,'p'))s.p.pick2=null}if(s.p.skillOn)s.p.skillOn=false;
+function pickCard(i){const s=S;if(!s||s.phase!=='think'||i>=s.p.hand.length)return;if(!canUse(s.p.hand[i],s.p.next,'p'))return;if(s.p.skillOn)s.p.skillOn=false;
   const p=s.p;if(!p.charged){p.pick=p.pick===i?null:i;p.pick2=null}
   else if(p.pick===i){p.pick=p.pick2;p.pick2=null}else if(p.pick2===i)p.pick2=null;else if(p.pick==null)p.pick=i;else p.pick2=i;
   if(CARDS[p.hand[i]].k==='charge'&&p.pick===i)p.next=p.lane;SFX.tick();updateUI()}
@@ -516,7 +516,7 @@ function updateUI(){const s=S;if(!s)return;const p=s.p,e=s.e,think=s.phase==='th
     p.hand.forEach((id,i)=>{const c=CARDS[id],b=document.createElement('button');b.id='hand'+i;b.innerHTML=`<span class="ic">${icon(id)}</span><b>${c.n}</b><small>${c.s}</small>`;
       b.onclick=()=>pickCard(i);box.appendChild(b)})}
   else box.querySelectorAll('.pick').forEach(x=>x.remove());
-  p.hand.forEach((id,i)=>{const c=CARDS[id],b=$('#hand'+i);b.className='card k-'+c.k+(p.pick===i||p.pick2===i?' sel':'');b.disabled=!think||p.cantAct||!canUse(id,c.k==='shot'?p.lane:p.next,'p')});
+  p.hand.forEach((id,i)=>{const c=CARDS[id],b=$('#hand'+i);b.className='card k-'+c.k+(p.pick===i||p.pick2===i?' sel':'');b.disabled=!think||p.cantAct||!canUse(id,p.next,'p')});
   {const ch0=CHARS[sc(p)],pk=think&&p.skillOn&&!p.skillUsed&&ch0&&ch0.pick;box.classList.toggle('picking',!!pk);
     if(pk){const d=document.createElement('div');d.className='pick';pk.rows.forEach(row=>{const side=row==='me'?'p':'e',r=document.createElement('div');r.className='r';
       r.innerHTML='<span>'+(row==='me'?'じぶんの的':sc(p)==='wiz'?'あいてのレーン':'あいての的')+'</span>';
@@ -928,7 +928,7 @@ async function flushExtra(){while(S&&S.extra&&S.extra.length){await Promise.all(
 function bendL(key,lane){const pr=S.prism;return pr&&pr.owner!==key?tgt(pr.owner,lane,pr.d):lane}
 async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;for(const q of [p,e]){if(q.cantAct){q.pick=null;q.skillOn=false}if(q.skillOn&&!q.skillUsed)q.pick=null;if(q.pick==null||!q.charged)q.pick2=null}updateUI();
   let pc=p.pick!=null?p.hand[p.pick]:null,ec=e.pick!=null?e.hand[e.pick]:null;const pc2=p.pick2!=null?p.hand[p.pick2]:null,ec2=e.pick2!=null?e.hand[e.pick2]:null;
-  for(const [q,c] of [[p,pc],[e,ec]])if(c&&(CARDS[c].k==='charge'||CARDS[c].k==='shot'))q.next=q.lane;
+  for(const [q,c] of [[p,pc],[e,ec]])if(c&&CARDS[c].k==='charge')q.next=q.lane;
   p.label=labelOf(pc,'p');e.label=labelOf(ec,'e');
   const L={turn:s.turn,p:{...snapSide(p,pc),card2:pc2,charged:!!p.charged},e:{...snapSide(e,ec),card2:ec2,charged:!!e.charged},waiting:s.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,sum:d.from+d.lane}))};s.L=L;
   {const c=pc&&CARDS[pc];if(c&&c.k==='shot'){const tl=tgt('p',p.next,c.d);L.preview={from:p.next,lane:tl,sum:p.next+tl,willShootDown:!!interceptOf('p',p.next,tl)}}}
