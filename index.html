@@ -108,7 +108,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .card b{font-size:14px}.card small{font-size:11px;color:var(--dim)}
 .card.sel{transform:translateY(-5px);box-shadow:inset 0 0 0 3px var(--c)}
 .card:disabled{opacity:.35}
-.k-shot{--c:var(--me)}.k-delay{--c:var(--gold)}.k-guard{--c:var(--guard)}.k-heal{--c:var(--heal)}.k-charge{--c:#c58bff}.k-repair{--c:var(--rep)}
+.k-shot{--c:var(--me)}.k-delay{--c:var(--gold)}.k-guard{--c:var(--guard)}.k-heal{--c:var(--heal)}.k-charge{--c:#c58bff}.k-dyn{--c:#ff6a3d}.k-repair{--c:var(--rep)}
 #cardDesc{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;font-size:12.5px;color:#f3ead8;line-height:1.45;margin:0;text-align:center;background:rgba(14,10,24,.78);border-radius:10px;padding:6px 10px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.4)}#cardDesc:empty{display:none}
 #go{padding:12px}
 #result{position:absolute;inset:0;background:rgba(6,10,24,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
@@ -201,14 +201,14 @@ const R={hp:2,tower:1,shot:[1,1],delay:[1,1],heal:1,deckSize:6,maxSame:1,turns:2
 const CARDS={
   sF:{n:'撃つ',s:'まっすぐ',k:'shot',d:0}, sL:{n:'撃つ',s:'左ななめ',k:'shot',d:-1}, sR:{n:'撃つ',s:'右ななめ',k:'shot',d:1},
   dF:{n:'スロー弾',s:'まっすぐ',k:'delay',d:0}, dL:{n:'スロー弾',s:'左ななめ',k:'delay',d:-1}, dR:{n:'スロー弾',s:'右ななめ',k:'delay',d:1},
-  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge',off:true}, rp:{n:'修理',s:'的を直す',k:'repair'},
+  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, dy:{n:'ダイナマイト',s:'2ターン後に爆発',k:'dyn'}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge',off:true}, rp:{n:'修理',s:'的を直す',k:'repair'},
   hl:{n:'回復',s:'HP+'+R.heal,k:'heal',off:true},
 };
 const ORDER=Object.keys(CARDS).filter(k=>!CARDS[k].off);
 const START_DECK={sF:1,sL:1,sR:1,dF:1,gd:1,rp:1};
 const FOE_DECK={sF:1,sL:1,sR:1,dL:1,dR:1,gd:1};
 const COL={me:'#38e1c6',foe:'#ff5d7a',gold:'#ffc94d',guard:'#7fb2ff',heal:'#7be08a',rep:'#ff9b4a',line:'#26315a',dim:'#8d98bd',fg:'#e9eef8'};
-const KCOL={shot:COL.me,delay:COL.gold,guard:COL.guard,heal:COL.heal,repair:COL.rep,charge:'#c58bff'};
+const KCOL={shot:COL.me,delay:COL.gold,guard:COL.guard,heal:COL.heal,repair:COL.rep,charge:'#c58bff',dyn:'#ff6a3d'};
 
 function dirWord(d){return d===0?'まっすぐ前のレーン':d<0?'ひとつ左のレーン':'ひとつ右のレーン'}
 function desc(id){const c=CARDS[id];switch(c.k){
@@ -216,6 +216,7 @@ function desc(id){const c=CARDS[id];switch(c.k){
   case'delay':return `${dirWord(c.d)}へ。次のターンに届く。スロー弾どうしは相殺。`;
   case'guard':return'このターン、自分のレーンへの攻撃をすべて防ぐ。';
   case'heal':return`HP+${R.heal}。`;
+  case'dyn':return'正面の相手レーンへ投げる。2ターン後に爆発し、そこにいれば体に、いなければ的に当たる。ガードでは防げない。';
   case'charge':return'このターンは動けず何もしない。次のターンはカードを2枚使える。';
   case'repair':return'立っているレーンの的を直す。';}}
 function icon(id){const c=CARDS[id],col=KCOL[c.k],st=`fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"`;
@@ -275,7 +276,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=64;
+const GAME_VER=65;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -451,6 +452,7 @@ function aiChoose(){const e=S.e,p=S.p;
         if(c.k==='shot'){if(!down)sc+=P[t]*charVal(p)+(1-P[t])*towerVal(p,t);else sc+=.5}
         else if(c.k==='delay'){if(!down)sc+=.25*charVal(p)+.75*towerVal(p,t)*.9;else sc+=.5}
         else if(c.k==='heal')sc+=e.hp<R.hp?4:-1;
+        else if(c.k==='dyn')sc+=.15*charVal(p)+.6*towerVal(p,m);
         else if(c.k==='charge')sc+=m===e.lane?.9:-99;
         else if(c.k==='repair')sc+=e.towers[m]<=0?(broken(e)>=2?9:3.5):-1;
         else if(c.k==='guard')sc-=.6;}
@@ -633,6 +635,14 @@ function portalMark(side,lane,t,alpha=1){const T=tgtScr(side,lane),r=Math.max(12
 function portalLink(po,t,alpha=1){portalMark(po.a.side,po.a.lane,t,alpha);portalMark(po.b.side,po.b.lane,t,alpha);
   const A=tgtScr(po.a.side,po.a.lane),B=tgtScr(po.b.side,po.b.lane);ctx.save();ctx.globalAlpha=alpha*.55;ctx.strokeStyle='#c77dff';ctx.lineWidth=2;ctx.setLineDash([4,8]);ctx.lineDashOffset=-t/30;
   ctx.beginPath();ctx.moveTo(A.x,A.y);ctx.quadraticCurveTo((A.x+B.x)/2+(A.y-B.y)*.25,(A.y+B.y)/2-40,B.x,B.y);ctx.stroke();ctx.restore()}
+function dynIcon(x,y,r,rot,t){ctx.save();ctx.translate(x,y);ctx.rotate(rot||0);ctx.fillStyle='#d8322a';ctx.strokeStyle='#5a0e0a';ctx.lineWidth=2;
+  for(const dx of [-.42,0,.42]){ctx.beginPath();ctx.roundRect(dx*r-r*.2,-r*.55,r*.4,r*1.1,r*.08);ctx.fill();ctx.stroke()}
+  ctx.fillStyle='#3a2a1a';ctx.fillRect(-r*.65,-r*.1,r*1.3,r*.18);ctx.strokeStyle='#e8d8b0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-r*.55);ctx.quadraticCurveTo(r*.3,-r*.9,r*.15,-r*1.1);ctx.stroke();
+  const sp=1+.4*Math.sin(t/60);ctx.fillStyle='#ffe27a';ctx.shadowColor='#ff9b3d';ctx.shadowBlur=12;ctx.beginPath();ctx.arc(r*.15,-r*1.12,r*.12*sp,0,7);ctx.fill();ctx.restore()}
+function dynWarn(st,t){const n=st.land-S.turn+1,T=tgtScr(st.side,st.lane),C=charScr(st.side,st.lane),x=(T.x+C.x)/2,y=(T.y+C.y)/2,r=Math.max(12,.45*T.s);
+  ctx.save();const a=.35+.25*Math.sin(t/(n<=1?90:200));ctx.strokeStyle='rgba(255,90,50,'+a+')';ctx.lineWidth=3;ctx.setLineDash([6,6]);ctx.beginPath();ctx.ellipse(x,y+r*.9,r*1.8,r*.6,0,0,7);ctx.stroke();ctx.restore();
+  dynIcon(x,y,r,0,t);ctx.save();ctx.font='bold '+Math.round(r*.9)+'px sans-serif';ctx.textAlign='center';ctx.fillStyle=n<=1?'#ff5a3a':'#ffe27a';ctx.strokeStyle='#000';ctx.lineWidth=4;
+  ctx.strokeText(String(n),x+r*1.1,y-r*.6);ctx.fillText(String(n),x+r*1.1,y-r*.6);ctx.restore()}
 function starWarn(side,lane,t,alpha=1){const C=charScr(side,lane),T=tgtScr(side,lane);ctx.save();ctx.globalAlpha=alpha;
   [C,T].forEach((q,i)=>{const r=Math.max(12,(i?.6:.75)*q.s);ctx.strokeStyle='#c9a7ff';ctx.lineWidth=2.5;ctx.setLineDash([5,5]);ctx.lineDashOffset=t/40;ctx.beginPath();ctx.arc(q.x,q.y,r*1.3,0,7);ctx.stroke()});
   ctx.setLineDash([]);for(let i=0;i<3;i++){const k=((t/1100)+i/3)%1;drawStar(C.x+(i-1)*C.s*.35,C.y-C.s*1.6+k*C.s*1.2,Math.max(4,C.s*.09),'#fff2a8',k*3)}ctx.restore()}
@@ -676,7 +686,7 @@ function render(t,dt){const s=S;ctx.save();ctx.clearRect(0,0,W,H);
   if(think&&p.skillOn&&!p.skillUsed&&(CHARS[sc(p)].dirs||CHARS[sc(p)].fixed)&&!CHARS[sc(p)].bend)p.skillDirs.forEach(d=>{const tl=tgt('p',p.next,d);if(tl<0||tl>2)return;const st=gunW('p',p.next),en=tgtW('e',tl),E=PW(en);if(sc(p)==='elf'||sc(p)==='ghost'){const m=slowMid({owner:'p',from:p.next,lane:tl}),M=PW(m);line3(st,m,COL.gold,4,null);line3(m,en,COL.gold,2,[3,7],.45);ctx.save();ctx.globalAlpha=.75+.25*Math.sin(t/150);slowBall(M.x,M.y,COL.gold,t,M.s,'p',m);ctx.restore()}else line3(st,en,'#ffc94d',3,[8,7],1,-t/30);reticle(E.x,E.y,'#ffc94d',t,'',Math.max(14,.75*E.s))});
   // スキルの効果(鏡・ポータル・星の予告)と、選んでいる的
   for(const k of ['p','e']){const q=s[k];if(q.mirror)mirrorMark(k,q.mirror.lane,t)}
-  s.portals.forEach(po=>portalLink(po,t));s.stars.forEach(st=>starWarn(st.side,st.lane,t));
+  s.portals.forEach(po=>portalLink(po,t));s.stars.forEach(st=>st.dyn?dynWarn(st,t):starWarn(st.side,st.lane,t));
   if(think&&p.skillOn&&!p.skillUsed&&CHARS[sc(p)].pick){const a=.55+.35*Math.sin(t/160);
     if(sc(p)==='magic'){p.skillT.forEach(x=>portalMark(x.side,x.lane,t,a));if(p.skillT.length===2)portalLink({a:p.skillT[0],b:p.skillT[1]},t,a)}
     else p.skillT.forEach(x=>{if(sc(p)==='angel')mirrorMark(x.side,x.lane,t,a);else if(sc(p)==='wiz')starWarn(x.side,x.lane,t,a);else{const T=tgtScr(x.side,x.lane);focusMark(T.x,T.y,.6*T.s,'#ffb347',t)}})}
@@ -732,6 +742,10 @@ function apply(targetKey,lane,pl,dmg,src){src=src||{};const s=S[targetKey],q=PW(
   else if(pl.type==='tower'&&guarded(targetKey,lane)){SFX.guard();burst(x,y,'#e0aaff',sc);sparks(x,y,'#ffffff',10,sc)}
   else if(pl.type==='tower'){s.towers[lane]=Math.max(0,s.towers[lane]-dmg[1]);SFX.tower();S.shake=9;S.stop=70;burst(x,y,COL.rep,sc);shards(x,y,'#f6ecd6',sc);shards(x,y,targetKey==='p'?COL.me:COL.foe,sc)}
   updateUI()}
+function dynBoom(st){const q=S[st.side],l=st.lane,onChar=q.lane===l&&q.hp>0,w=onChar?chestW(st.side,l):tgtW(st.side,l);
+  const pl=onChar?{type:'char',w}:{type:q.towers[l]>0?'tower':'miss',w};
+  return fx(500,k=>{const P=PW(w),r=Math.max(20,P.s*1.4)*k;ctx.save();ctx.globalAlpha=1-k*.6;const g=ctx.createRadialGradient(P.x,P.y,0,P.x,P.y,r);g.addColorStop(0,'#fff6c8');g.addColorStop(.4,'#ffb347');g.addColorStop(1,'rgba(255,60,20,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(P.x,P.y,r,0,7);ctx.fill();ctx.restore()})
+    .then(()=>{const B=PW(w);tone(70,.6,'sawtooth',.1,-30);S.shake=16;S.flash=.7;S.flashCol='#ff7a3a';sparks(B.x,B.y,'#ffb347',22);sparks(B.x,B.y,'#ff5a3a',14);apply(st.side,l,pl,R.shot,{noWarp:true,noCounter:true})})}
 // ゲート(ポータル)や鏡になっている的は壊れない
 function guarded(side,lane){return !!(S[side].mirror&&S[side].mirror.lane===lane)||S.portals.some(po=>[po.a,po.b].some(z=>z.side===side&&z.lane===lane))}
 // ポータル: 入った弾は、もう片方から飛び出す。同じ側の的どうしなら向きが反対に、自分と相手の的なら同じ向きのまま。
@@ -764,7 +778,7 @@ function mirrorBounce(tk,lane,from,dmg){const shooter=tk==='p'?'e':'p',A=tgtScr(
   S.extra.push(wait(110).then(()=>{const st=tgtW(tk,lane),pl2=plan(shooter,from,lane);return streak3(st,pl2.w,460,'#e8fbff',tk).then(()=>apply(shooter,from,pl2,dmg,{from:lane,noWarp:true}))}))}
 // 星の雨: 選んだレーンへ空から降る。キャラがいればキャラ、いなければ的
 const rnd2=(a,b)=>a+Math.random()*(b-a);
-function starAnim(st){const q=S[st.side],l=st.lane,onChar=q.lane===l,w=onChar?chestW(st.side,l):tgtW(st.side,l);
+function starAnim(st){if(st.dyn)return dynBoom(st);const q=S[st.side],l=st.lane,onChar=q.lane===l,w=onChar?chestW(st.side,l):tgtW(st.side,l);
   const pl=onChar?{type:q.guard?'guard':'char',w}:{type:q.towers[l]>0?'tower':'miss',w};
   const drops=[...Array(7)].map((_,i)=>({dx:rnd2(-.7,.7),dz:rnd2(-.5,.5),d:i*70}));tone(1400,.5,'sine',.05,-600);
   return fx(1000,k=>{drops.forEach(dr=>{const kk=Math.max(0,Math.min(1,(k*1000-dr.d)/560));if(kk<=0||kk>=1)return;const a={x:w.x+dr.dx,y:w.y+7,z:w.z+dr.dz},P0=PW(lerpW(a,w,kk*kk)),T0=PW(lerpW(a,w,Math.max(0,kk*kk-.08)));
@@ -957,6 +971,8 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
   // 2. ガード・回復・修理
   let any=false;
   for(const [q,id,key] of [[p,pc,'p'],[e,ec,'e'],[p,pc2,'p'],[e,ec2,'e']]){if(!id)continue;const c=CARDS[id];
+    if(c.k==='dyn'){const o=key==='p'?'e':'p',st={owner:key,side:o,lane:q.lane,land:s.turn+2,dyn:true};s.stars.push(st);(L.dyn=L.dyn||[]).push({owner:key,lane:q.lane});any=true;tone(300,.25,'triangle',.05,200);
+      const a=gunW(key,q.lane),b=tgtW(o,q.lane);fx(520,k=>{const w=lerpW(a,b,k);w.y+=Math.sin(k*Math.PI)*2.2;const P=PW(w);dynIcon(P.x,P.y,Math.max(10,P.s*.5),k*12,performance.now())})}
     if(c.k==='charge'){q.chargeNext=true;any=true;SFX.heal();const C=charScr(key,q.lane);floatText(C.x,C.y-RAD()*1.6,'チャージ','#c58bff',true);sparks(C.x,C.y,'#c58bff',16)}
     if(c.k==='guard'){q.guard=true;any=true;SFX.guard()}
     if(c.k==='heal'){const v=Math.min(R.heal,R.hp-q.hp);q.hp+=v;any=true;SFX.heal();const C=charScr(key,q.lane);if(v>0)floatText(C.x,C.y-RAD()*1.6,'+'+v,COL.heal,true);sparks(C.x,C.y,COL.heal,10)}
