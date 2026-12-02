@@ -201,7 +201,7 @@ const R={hp:2,tower:1,shot:[1,1],delay:[1,1],heal:1,deckSize:6,maxSame:1,turns:2
 const CARDS={
   sF:{n:'撃つ',s:'まっすぐ',k:'shot',d:0}, sL:{n:'撃つ',s:'左ななめ',k:'shot',d:-1}, sR:{n:'撃つ',s:'右ななめ',k:'shot',d:1},
   dF:{n:'スロー弾',s:'まっすぐ',k:'delay',d:0}, dL:{n:'スロー弾',s:'左ななめ',k:'delay',d:-1}, dR:{n:'スロー弾',s:'右ななめ',k:'delay',d:1},
-  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge'}, rp:{n:'修理',s:'的を直す',k:'repair'},
+  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge',off:true}, rp:{n:'修理',s:'的を直す',k:'repair'},
   hl:{n:'回復',s:'HP+'+R.heal,k:'heal',off:true},
 };
 const ORDER=Object.keys(CARDS).filter(k=>!CARDS[k].off);
@@ -236,7 +236,7 @@ function icon(id){const c=CARDS[id],col=KCOL[c.k],st=`fill="none" stroke="${col}
   return `<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">${g}</svg>`}
 
 // ===== 保存 =====
-function loadDeck(){try{const d=JSON.parse(localStorage.getItem('laneduel.deck'));if(d&&d.hl){d.ch=d.hl;delete d.hl}if(d&&ORDER.every(k=>Number.isInteger(d[k]??0))&&total(d)===R.deckSize&&ORDER.every(k=>(d[k]??0)<=R.maxSame))return d}catch(e){}return {...START_DECK}}
+function loadDeck(){try{const d=JSON.parse(localStorage.getItem('laneduel.deck'));if(d){for(const k of Object.keys(d))if(!CARDS[k]||CARDS[k].off){delete d[k];const add=Object.keys(CARDS).find(x=>!CARDS[x].off&&!d[x]);if(add)d[add]=1}}if(d&&ORDER.every(k=>Number.isInteger(d[k]??0))&&total(d)===R.deckSize&&ORDER.every(k=>(d[k]??0)<=R.maxSame))return d}catch(e){}return {...START_DECK}}
 function saveDeck(d){try{localStorage.setItem('laneduel.deck',JSON.stringify(d))}catch(e){}}
 function total(d){return ORDER.reduce((a,k)=>a+(d[k]||0),0)}
 let myDeck=loadDeck();
@@ -275,7 +275,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=61;
+const GAME_VER=62;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
