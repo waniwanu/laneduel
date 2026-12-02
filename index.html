@@ -273,7 +273,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=59;
+const GAME_VER=60;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -350,7 +350,7 @@ function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=
 function tgt(side,from,d){return side==='p'?from+d:from-d}
 function canUse(id,from,side){const c=CARDS[id];if(c.k==='shot'||c.k==='delay'){const t=tgt(side,from,c.d);return t>=0&&t<=2}return true}
 function broken(s){return s.towers.filter(t=>t<=0).length}
-let OT_MODE='A';const OT_MAX=5,OT_TURNS=5;
+let OT_MODE='A';const OT_MAX=0,OT_TURNS=5;
 function lost(s){return s.hp<=0||(!(S&&S.ot&&OT_MODE==='B')&&broken(s)>=3)}
 async function startOT(s){s.ot=(s.ot||0)+1;s.otEnd=s.turn+OT_TURNS;
   for(const q of [s.p,s.e]){q.hp=1;q.towers=OT_MODE==='A'?[0,1,2].map(l=>l===q.lane?R.tower:0):[0,0,0];q.guard=false;q.mirror=null;q.counter=false}
