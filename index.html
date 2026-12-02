@@ -272,7 +272,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=54;
+const GAME_VER=55;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -725,7 +725,7 @@ function portalHop(tk,lane,ex,dmg,from,slow){const A=tgtScr(tk,lane);SFX.delay()
   S.L&&(S.L.warps=S.L.warps||[]).push({from:{side:tk,lane},to:ex,flip:same,out:{side:os,lane:to},slow:!!slow});
   // スロー弾はスローのまま出てくる: 出口から真ん中まで進んで待ち、次のターンの最後に届く(撃ち落とせる)
   if(slow){S.extra.push(wait(150).then(()=>{const w=tgtW(ex.side,ex.lane),B=PW(w);burst(B.x,B.y,'#c77dff');SFX.delay();
-    const st={x:w.x,y:WD.gun,z:w.z},bh=behindHit(ex,st,dmg,to,ex.side);if(bh)return bh;if(to<0||to>2){const pl=plan(os,to,ex.lane);return fx(1100,k=>slowAt(lerpW(st,pl.w,k),ex.side))}
+    const st={x:w.x,y:WD.gun,z:w.z},bh=behindHit(ex,st,dmg,to,ex.side);if(bh)return bh;if(to<0||to>2){const m=slowMid({owner:ex.side,from:ex.lane,lane:to});S.L&&(S.L.warpOut=S.L.warpOut||[]).push({side:ex.side,from:ex.lane,lane:to});return fx(1100,k=>slowAt(lerpW(st,m,k),ex.side)).then(()=>{const M=PW(m);sparks(M.x,M.y,COL.gold,14);sparks(M.x,M.y,'#ffffff',8);tone(500,.25,'sine',.04,-300);floatText(M.x,M.y-18,'消えた',COL.fg)})}
     const nd={owner:ex.side,from:ex.lane,lane:to,warped:true},hh=warpHit(ex.side,ex.lane,to);
     if(hh){hh.a.splice(hh.a.indexOf(hh.d),1);S.L&&(S.L.warpClash=S.L.warpClash||[]).push({owner:ex.side,from:ex.lane,lane:to,slow:true,hit:{owner:hh.d.owner,from:hh.d.from,lane:hh.d.lane}});
       return fx(1100,k=>{slowAt(lerpW(st,slowMid(nd),k),ex.side);slowAt(slowMid(hh.d),hh.d.owner)}).then(()=>warpClashFx(slowMid(nd)))}
