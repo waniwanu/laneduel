@@ -108,7 +108,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .card b{font-size:14px}.card small{font-size:11px;color:var(--dim)}
 .card.sel{transform:translateY(-5px);box-shadow:inset 0 0 0 3px var(--c)}
 .card:disabled{opacity:.35}
-.k-shot{--c:var(--me)}.k-delay{--c:var(--gold)}.k-guard{--c:var(--guard)}.k-heal{--c:var(--heal)}.k-repair{--c:var(--rep)}
+.k-shot{--c:var(--me)}.k-delay{--c:var(--gold)}.k-guard{--c:var(--guard)}.k-heal{--c:var(--heal)}.k-charge{--c:#c58bff}.k-repair{--c:var(--rep)}
 #cardDesc{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;font-size:12.5px;color:#f3ead8;line-height:1.45;margin:0;text-align:center;background:rgba(14,10,24,.78);border-radius:10px;padding:6px 10px;pointer-events:none;box-shadow:0 2px 10px rgba(0,0,0,.4)}#cardDesc:empty{display:none}
 #go{padding:12px}
 #result{position:absolute;inset:0;background:rgba(6,10,24,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
@@ -201,13 +201,14 @@ const R={hp:2,tower:1,shot:[1,1],delay:[1,1],heal:1,deckSize:6,maxSame:1,turns:2
 const CARDS={
   sF:{n:'撃つ',s:'まっすぐ',k:'shot',d:0}, sL:{n:'撃つ',s:'左ななめ',k:'shot',d:-1}, sR:{n:'撃つ',s:'右ななめ',k:'shot',d:1},
   dF:{n:'スロー弾',s:'まっすぐ',k:'delay',d:0}, dL:{n:'スロー弾',s:'左ななめ',k:'delay',d:-1}, dR:{n:'スロー弾',s:'右ななめ',k:'delay',d:1},
-  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, hl:{n:'回復',s:'HP+'+R.heal,k:'heal'}, rp:{n:'修理',s:'的を直す',k:'repair'},
+  gd:{n:'ガード',s:'自分のレーン',k:'guard'}, ch:{n:'チャージ',s:'次のターン2枚',k:'charge'}, rp:{n:'修理',s:'的を直す',k:'repair'},
+  hl:{n:'回復',s:'HP+'+R.heal,k:'heal',off:true},
 };
-const ORDER=Object.keys(CARDS);
+const ORDER=Object.keys(CARDS).filter(k=>!CARDS[k].off);
 const START_DECK={sF:1,sL:1,sR:1,dF:1,gd:1,rp:1};
 const FOE_DECK={sF:1,sL:1,sR:1,dL:1,dR:1,gd:1};
 const COL={me:'#38e1c6',foe:'#ff5d7a',gold:'#ffc94d',guard:'#7fb2ff',heal:'#7be08a',rep:'#ff9b4a',line:'#26315a',dim:'#8d98bd',fg:'#e9eef8'};
-const KCOL={shot:COL.me,delay:COL.gold,guard:COL.guard,heal:COL.heal,repair:COL.rep};
+const KCOL={shot:COL.me,delay:COL.gold,guard:COL.guard,heal:COL.heal,repair:COL.rep,charge:'#c58bff'};
 
 function dirWord(d){return d===0?'まっすぐ前のレーン':d<0?'ひとつ左のレーン':'ひとつ右のレーン'}
 function desc(id){const c=CARDS[id];switch(c.k){
@@ -215,6 +216,7 @@ function desc(id){const c=CARDS[id];switch(c.k){
   case'delay':return `${dirWord(c.d)}へ。次のターンに届く。スロー弾どうしは相殺。`;
   case'guard':return'このターン、自分のレーンへの攻撃をすべて防ぐ。';
   case'heal':return`HP+${R.heal}。`;
+  case'charge':return'このターンは動けず何もしない。次のターンはカードを2枚使える。';
   case'repair':return'立っているレーンの的を直す。';}}
 function icon(id){const c=CARDS[id],col=KCOL[c.k],st=`fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"`;
   let g='';
@@ -234,7 +236,7 @@ function icon(id){const c=CARDS[id],col=KCOL[c.k],st=`fill="none" stroke="${col}
   return `<svg viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">${g}</svg>`}
 
 // ===== 保存 =====
-function loadDeck(){try{const d=JSON.parse(localStorage.getItem('laneduel.deck'));if(d&&ORDER.every(k=>Number.isInteger(d[k]??0))&&total(d)===R.deckSize&&ORDER.every(k=>(d[k]??0)<=R.maxSame))return d}catch(e){}return {...START_DECK}}
+function loadDeck(){try{const d=JSON.parse(localStorage.getItem('laneduel.deck'));if(d&&d.hl){d.ch=d.hl;delete d.hl}if(d&&ORDER.every(k=>Number.isInteger(d[k]??0))&&total(d)===R.deckSize&&ORDER.every(k=>(d[k]??0)<=R.maxSame))return d}catch(e){}return {...START_DECK}}
 function saveDeck(d){try{localStorage.setItem('laneduel.deck',JSON.stringify(d))}catch(e){}}
 function total(d){return ORDER.reduce((a,k)=>a+(d[k]||0),0)}
 let myDeck=loadDeck();
@@ -273,7 +275,7 @@ $('#bDeck').onclick=()=>{draft={...myDeck};renderDeck();show('deck')};
 $('#bRules').onclick=()=>show('rules');
 const STREAK=(()=>{try{const v=JSON.parse(localStorage.getItem('laneduel.streak'));if(v&&Number.isInteger(v.cur)&&Number.isInteger(v.best))return v}catch(e){}return{cur:0,best:0}})();
 function saveStreak(){try{localStorage.setItem('laneduel.streak',JSON.stringify(STREAK))}catch(e){}showStreak()}
-const GAME_VER=60;
+const GAME_VER=61;
 function showStreak(){const vn=$('#verNote');if(vn)vn.textContent='版'+GAME_VER;const el=$('#streakNote');if(el)el.textContent=STREAK.best>0?(STREAK.cur>0?'いま '+STREAK.cur+'連勝中　':'')+'さいこう '+STREAK.best+'連勝':''}
 // 試合の結果で連勝を数える。勝ち=+1、負け=0に戻る、引き分け=そのまま
 function countStreak(r){const before=STREAK.cur;let t='';
@@ -348,7 +350,7 @@ function logTurn(rec){rec.game=LOG.game;rec.at=new Date().toISOString();rec.ver=
   console.log('[LOG]',JSON.stringify(rec));
   if(LOG.db)LOG.db.collection('logs').add(rec).catch(err=>console.warn('log',err&&err.code))}
 function tgt(side,from,d){return side==='p'?from+d:from-d}
-function canUse(id,from,side){const c=CARDS[id];if(c.k==='shot'||c.k==='delay'){const t=tgt(side,from,c.d);return t>=0&&t<=2}return true}
+function canUse(id,from,side){const c=CARDS[id];if(c.k==='charge'){const q=S&&S[side];return !!q&&!q.charged}if(c.k==='shot'||c.k==='delay'){const t=tgt(side,from,c.d);return t>=0&&t<=2}return true}
 function broken(s){return s.towers.filter(t=>t<=0).length}
 let OT_MODE='A';const OT_MAX=0,OT_TURNS=5;
 function lost(s){return s.hp<=0||(!(S&&S.ot&&OT_MODE==='B')&&broken(s)>=3)}
@@ -389,18 +391,18 @@ function netEnd(why){if(!S)return;S.phase='over';$('#resStreak').textContent='';
 function netQuit(){const room=NET.room;if(room)netSend({t:'bye'},room);netClose()}
 function netRematch(){NET.g++;startBattle()}
 // 盤面を送れる形にする(部屋を作った側から見た向き)
-function netSnap(){const q=k=>{const o=S[k];return{lane:o.lane,hp:o.hp,towers:o.towers.slice(),skillUsed:o.skillUsed,hide:o.hide,mirror:o.mirror,awed:o.awed,lastAct:o.lastAct,copy:o.copy}};
+function netSnap(){const q=k=>{const o=S[k];return{lane:o.lane,hp:o.hp,towers:o.towers.slice(),skillUsed:o.skillUsed,hide:o.hide,mirror:o.mirror,awed:o.awed,lastAct:o.lastAct,copy:o.copy,charged:!!o.charged}};
   return{p:q('p'),e:q('e'),delayed:S.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,inv:!!d.inv})),portals:S.portals.map(po=>({owner:po.owner,a:po.a,b:po.b,until:po.until})),stars:S.stars.map(x=>({...x})),ot:S.ot||0,otEnd:S.otEnd||0}}
 // 部屋を作った側の盤面を、左右と自分・相手を入れかえて写す
 function netApply(sn){const sw=k=>k==='p'?'e':'p';if(sn.ot!=null){S.ot=sn.ot;S.otEnd=sn.otEnd}
   for(const k of ['p','e']){const a=sn[sw(k)],o=S[k];o.lane=mirL(a.lane);o.hp=a.hp;o.towers=a.towers.slice().reverse();o.skillUsed=a.skillUsed;o.hide=a.hide||0;
-    o.mirror=a.mirror?{lane:mirL(a.mirror.lane),until:a.mirror.until}:null;o.awed=a.awed;o.lastAct=a.lastAct;o.copy=a.copy;o.cantAct=o.awed===S.turn}
+    o.mirror=a.mirror?{lane:mirL(a.mirror.lane),until:a.mirror.until}:null;o.awed=a.awed;o.lastAct=a.lastAct;o.copy=a.copy;o.charged=!!a.charged;o.cantAct=o.awed===S.turn}
   S.delayed=sn.delayed.map(d=>({owner:sw(d.owner),from:mirL(d.from),lane:mirL(d.lane),inv:!!d.inv}));
   S.portals=sn.portals.map(po=>({owner:sw(po.owner),a:mirT([po.a])[0],b:mirT([po.b])[0],until:po.until}));
   S.stars=sn.stars.map(x=>({...x,owner:sw(x.owner),side:sw(x.side),lane:mirL(x.lane)}));
   const p=S.p;if(Math.abs(p.next-p.lane)>1)p.next=p.lane;if(p.cantAct){p.pick=null;p.skillOn=false}}
 async function netConfirm(){const s=S,p=s.p,g=NET.g,turn=s.turn,k=g+':'+turn;s.phase='wait';updateUI();
-  const msg={t:'pick',g,turn,next:mirL(p.next),card:p.pick!=null?p.hand[p.pick]:null,skill:!!(p.skillOn&&!p.skillUsed),dirs:p.skillDirs.slice(),T:mirT(p.skillT)};
+  const msg={t:'pick',g,turn,next:mirL(p.next),card:p.pick!=null?p.hand[p.pick]:null,card2:p.pick2!=null?p.hand[p.pick2]:null,skill:!!(p.skillOn&&!p.skillUsed),dirs:p.skillDirs.slice(),T:mirT(p.skillT)};
   if(NET.role==='host')msg.snap=netSnap();
   NET.sent[k]=msg;netSend(msg);
   let waited=0;
@@ -410,7 +412,7 @@ async function netConfirm(){const s=S,p=s.p,g=NET.g,turn=s.turn,k=g+':'+turn;s.p
     if(waited>=120000){netEnd('相手から返事がありません。');return}}
   const d=NET.box[k],e=s.e;
   if(NET.role==='guest'&&d.snap)netApply(d.snap);
-  e.next=d.next;if(d.card){e.hand=[d.card];e.pick=0}else e.pick=null;
+  e.next=d.next;if(d.card){e.hand=d.card2?[d.card,d.card2]:[d.card];e.pick=0;e.pick2=d.card2?1:null}else{e.pick=null;e.pick2=null}
   e.skillOn=!!d.skill;e.skillDirs=(d.dirs||[]).slice();e.skillT=(d.T||[]).map(z=>({...z}));
   resolve()}
 
@@ -419,10 +421,10 @@ function startBattle(){LOG.game=Date.now().toString(36);S={turn:1,phase:'intro',
   $('#result').hidden=true;show('battle');updateUI();
   if(window.G3){G3.reset(S.p.char,S.e.char);const s0=S;setTimeout(()=>{if(S===s0)G3.intro().then(()=>{if(S===s0&&S.phase==='intro')startTurn()})},60)}
   else{banner('BATTLE START');setTimeout(()=>{if(S&&S.phase==='intro')startTurn()},1200)}}
-function startTurn(){const s=S;s.phase='think';s.prism=null;s.time=R.think;s.p.next=s.p.lane;s.p.pick=null;s.p.label=s.e.label=null;for(const q of [s.p,s.e]){q.skillOn=false;q.skillDirs=[];q.skillT=[];q.counter=false;q.cantAct=q.awed===s.turn;if(q.mirror&&q.mirror.until<s.turn)q.mirror=null}
+function startTurn(){const s=S;s.phase='think';s.prism=null;s.time=R.think;s.p.next=s.p.lane;s.p.pick=null;s.p.pick2=s.e.pick2=null;s.p.label=s.e.label=null;for(const q of [s.p,s.e]){q.skillOn=false;q.skillDirs=[];q.skillT=[];q.counter=false;q.cantAct=q.awed===s.turn;if(q.mirror&&q.mirror.until<s.turn)q.mirror=null}
   s.p.copy=s.e.lastAct||null;s.e.copy=s.p.lastAct||null;
   s.portals=s.portals.filter(po=>po.until>=s.turn);if(NET.on){s.e.pick=null;s.e.skillOn=false}else aiChoose();
-  banner(s.p.cantAct?'威圧! カードが使えない':s.ot?(s.ot>1?'再延長 ':'延長 ')+(s.turn-s.otEnd+OT_TURNS)+'/'+OT_TURNS:s.turn===R.turns?'FINAL TURN':'TURN '+s.turn);SFX.turn();updateUI()}
+  banner(s.p.cantAct?'威圧! カードが使えない':s.p.charged?'チャージ! カード2枚':s.ot?(s.ot>1?'再延長 ':'延長 ')+(s.turn-s.otEnd+OT_TURNS)+'/'+OT_TURNS:s.turn===R.turns?'FINAL TURN':'TURN '+s.turn);SFX.turn();updateUI()}
 
 // ===== 相手の考え =====
 // 的を1つ壊す価値 / キャラに1発当てる価値(とどめなら非常に大きい)
@@ -449,11 +451,20 @@ function aiChoose(){const e=S.e,p=S.p;
         if(c.k==='shot'){if(!down)sc+=P[t]*charVal(p)+(1-P[t])*towerVal(p,t);else sc+=.5}
         else if(c.k==='delay'){if(!down)sc+=.25*charVal(p)+.75*towerVal(p,t)*.9;else sc+=.5}
         else if(c.k==='heal')sc+=e.hp<R.hp?4:-1;
+        else if(c.k==='charge')sc+=m===e.lane?.9:-99;
         else if(c.k==='repair')sc+=e.towers[m]<=0?(broken(e)>=2?9:3.5):-1;
         else if(c.k==='guard')sc-=.6;}
       sc+=Math.random()*1.6;
       if(!best||sc>best.sc)best={m,ci,sc};}}
-  e.next=best.m;e.pick=best.ci<0?null:best.ci;
+  e.next=best.m;e.pick=best.ci<0?null:best.ci;e.pick2=null;
+  if(e.charged&&e.pick!=null){let b2=null;const m=best.m;
+    for(let ci=0;ci<e.hand.length;ci++){if(ci===e.pick)continue;const id=e.hand[ci],c=CARDS[id];if(!canUse(id,m,'e'))continue;let v=0;
+      if(c.k==='shot'){const t=tgt('e',m,c.d);v=P[t]*charVal(p)+(1-P[t])*towerVal(p,t)}
+      else if(c.k==='delay'){const t=tgt('e',m,c.d);v=.25*charVal(p)+.75*towerVal(p,t)*.9}
+      else if(c.k==='guard')v=CARDS[e.hand[e.pick]].k==='guard'?-9:Math.min(1,inc[m]+D[m])*charVal(e)-.3;
+      else if(c.k==='repair')v=e.towers[m]<=0?(broken(e)>=2?9:3.5):-1;
+      v+=Math.random();if(v>0&&(!b2||v>b2.v))b2={ci,v}}
+    if(b2)e.pick2=b2.ci}
   if(!e.skillUsed&&S.turn>=2){const r=Math.random(),urgent=p.hp<=1||broken(p)>=2,valid=[-1,0,1].filter(d=>{const t=tgt('e',e.next,d);return t>=0&&t<=2});
     const aim=()=>{let bd=valid[0],bv=-1;valid.forEach(d=>{const v=P[tgt('e',e.next,d)]+Math.random()*.25;if(v>bv){bv=v;bd=d}});return bd};let use=false;
     if((sc(e)==='gun'||sc(e)==='art')&&(urgent||r<.25)&&(P[e.next]>.3||urgent)){e.skillDirs=[0];use=true}
@@ -474,9 +485,13 @@ function aiChoose(){const e=S.e,p=S.p;
 
 // ===== 操作 =====
 function setMove(d){const s=S;if(!s||s.phase!=='think')return;if(Math.abs(d)>1)return;const l=s.p.lane+d;if(l<0||l>2)return;s.p.next=l;
-  if(s.p.pick!=null&&!canUse(s.p.hand[s.p.pick],l,'p'))s.p.pick=null;SFX.tick();updateUI()}
+  if(l!==s.p.lane)for(const k of ['pick2','pick'])if(s.p[k]!=null&&CARDS[s.p.hand[s.p[k]]].k==='charge')s.p[k]=null;
+  if(s.p.pick2!=null&&!canUse(s.p.hand[s.p.pick2],l,'p'))s.p.pick2=null;
+  if(s.p.pick!=null&&!canUse(s.p.hand[s.p.pick],l,'p')){s.p.pick=s.p.pick2;s.p.pick2=null}SFX.tick();updateUI()}
 function pickCard(i){const s=S;if(!s||s.phase!=='think'||i>=s.p.hand.length)return;if(!canUse(s.p.hand[i],s.p.next,'p'))return;if(s.p.skillOn)s.p.skillOn=false;
-  s.p.pick=s.p.pick===i?null:i;SFX.tick();updateUI()}
+  const p=s.p;if(!p.charged){p.pick=p.pick===i?null:i;p.pick2=null}
+  else if(p.pick===i){p.pick=p.pick2;p.pick2=null}else if(p.pick2===i)p.pick2=null;else if(p.pick==null)p.pick=i;else p.pick2=i;
+  if(CARDS[p.hand[i]].k==='charge'&&p.pick===i)p.next=p.lane;SFX.tick();updateUI()}
 $('#mvL').onclick=()=>setMove(-1);$('#mvS').onclick=()=>setMove(0);$('#mvR').onclick=()=>setMove(1);
 $('#go').onclick=()=>confirmTurn();
 document.addEventListener('keydown',ev=>{if(!S||$('#battle').hidden)return;
@@ -501,7 +516,7 @@ function updateUI(){const s=S;if(!s)return;const p=s.p,e=s.e,think=s.phase==='th
     p.hand.forEach((id,i)=>{const c=CARDS[id],b=document.createElement('button');b.id='hand'+i;b.innerHTML=`<span class="ic">${icon(id)}</span><b>${c.n}</b><small>${c.s}</small>`;
       b.onclick=()=>pickCard(i);box.appendChild(b)})}
   else box.querySelectorAll('.pick').forEach(x=>x.remove());
-  p.hand.forEach((id,i)=>{const c=CARDS[id],b=$('#hand'+i);b.className='card k-'+c.k+(p.pick===i?' sel':'');b.disabled=!think||p.cantAct||!canUse(id,p.next,'p')});
+  p.hand.forEach((id,i)=>{const c=CARDS[id],b=$('#hand'+i);b.className='card k-'+c.k+(p.pick===i||p.pick2===i?' sel':'');b.disabled=!think||p.cantAct||!canUse(id,p.next,'p')});
   {const ch0=CHARS[sc(p)],pk=think&&p.skillOn&&!p.skillUsed&&ch0&&ch0.pick;box.classList.toggle('picking',!!pk);
     if(pk){const d=document.createElement('div');d.className='pick';pk.rows.forEach(row=>{const side=row==='me'?'p':'e',r=document.createElement('div');r.className='r';
       r.innerHTML='<span>'+(row==='me'?'じぶんの的':sc(p)==='wiz'?'あいてのレーン':'あいての的')+'</span>';
@@ -911,10 +926,11 @@ function dropAnim(d){const tk=d.owner==='p'?'e':'p',pl=plan(tk,d.lane,d.from),m=
 
 async function flushExtra(){while(S&&S.extra&&S.extra.length){await Promise.all(S.extra.splice(0));await wait(200)}}
 function bendL(key,lane){const pr=S.prism;return pr&&pr.owner!==key?tgt(pr.owner,lane,pr.d):lane}
-async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;for(const q of [p,e]){if(q.cantAct){q.pick=null;q.skillOn=false}if(q.skillOn&&!q.skillUsed)q.pick=null}updateUI();
-  let pc=p.pick!=null?p.hand[p.pick]:null,ec=e.pick!=null?e.hand[e.pick]:null;
+async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;for(const q of [p,e]){if(q.cantAct){q.pick=null;q.skillOn=false}if(q.skillOn&&!q.skillUsed)q.pick=null;if(q.pick==null||!q.charged)q.pick2=null}updateUI();
+  let pc=p.pick!=null?p.hand[p.pick]:null,ec=e.pick!=null?e.hand[e.pick]:null;const pc2=p.pick2!=null?p.hand[p.pick2]:null,ec2=e.pick2!=null?e.hand[e.pick2]:null;
+  for(const [q,c] of [[p,pc],[e,ec]])if(c&&CARDS[c].k==='charge')q.next=q.lane;
   p.label=labelOf(pc,'p');e.label=labelOf(ec,'e');
-  const L={turn:s.turn,p:snapSide(p,pc),e:snapSide(e,ec),waiting:s.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,sum:d.from+d.lane}))};s.L=L;
+  const L={turn:s.turn,p:{...snapSide(p,pc),card2:pc2,charged:!!p.charged},e:{...snapSide(e,ec),card2:ec2,charged:!!e.charged},waiting:s.delayed.map(d=>({owner:d.owner,from:d.from,lane:d.lane,sum:d.from+d.lane}))};s.L=L;
   {const c=pc&&CARDS[pc];if(c&&c.k==='shot'){const tl=tgt('p',p.next,c.d);L.preview={from:p.next,lane:tl,sum:p.next+tl,willShootDown:!!interceptOf('p',p.next,tl)}}}
   await wait(750);if(S!==s)return;
   // 0. スキル
@@ -940,7 +956,8 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
   for(const [q,key] of [[p,'p'],[e,'e']])if(q.hide&&q.hide<=s.turn){q.hide=0;const C=charScr(key,q.lane);sparks(C.x,C.y,'#ffffff',14);tone(520,.4,'sine',.05,300);L[key].appear=q.lane}
   // 2. ガード・回復・修理
   let any=false;
-  for(const [q,id,key] of [[p,pc,'p'],[e,ec,'e']]){if(!id)continue;const c=CARDS[id];
+  for(const [q,id,key] of [[p,pc,'p'],[e,ec,'e'],[p,pc2,'p'],[e,ec2,'e']]){if(!id)continue;const c=CARDS[id];
+    if(c.k==='charge'){q.chargeNext=true;any=true;SFX.heal();const C=charScr(key,q.lane);floatText(C.x,C.y-RAD()*1.6,'チャージ','#c58bff',true);sparks(C.x,C.y,'#c58bff',16)}
     if(c.k==='guard'){q.guard=true;any=true;SFX.guard()}
     if(c.k==='heal'){const v=Math.min(R.heal,R.hp-q.hp);q.hp+=v;any=true;SFX.heal();const C=charScr(key,q.lane);if(v>0)floatText(C.x,C.y-RAD()*1.6,'+'+v,COL.heal,true);sparks(C.x,C.y,COL.heal,10)}
     if(c.k==='repair'){const l=q.lane,v=q.towers[l]<=0;if(v)q.towers[l]=R.tower;any=true;SFX.heal();const T=tgtScr(key,l);burst(T.x,T.y,COL.rep);sparks(T.x,T.y,COL.rep,10)}}
@@ -960,7 +977,7 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
       else{await Promise.all(qd.map(x=>{SFX.shot();return shotAnim(x.key,x.from,x.lane,'#ffe27a',R.shot)}));await wait(300);if(S!==s)return;await flushExtra();if(S!==s)return}}}
   // 3. 撃つ弾を決める。待っているスロー弾と同じ点を通る「撃つ」は、それを撃ち落として相殺する
   const shots=[],slows=[];
-  for(const [q,id,key] of [[p,pc,'p'],[e,ec,'e']]){if(!id||q.hp<=0)continue;const c=CARDS[id];
+  for(const [q,id,key] of [[p,pc,'p'],[e,ec,'e'],[p,pc2,'p'],[e,ec2,'e']]){if(!id||q.hp<=0)continue;const c=CARDS[id];
     if(c.k==='shot'){const lane=bendL(key,tgt(key,q.lane,c.d));shots.push({key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane)})}
     if(c.k==='delay'){const lane=bendL(key,tgt(key,q.lane,c.d));slows.push({owner:key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane)})}}
   for(const [q,key] of [[p,'p'],[e,'e']])if(q.skillOn&&q.hp>0&&(sc(q)==='elf'||sc(q)==='art'||sc(q)==='ghost'))q.skillDirs.forEach(d=>{const lane=bendL(key,tgt(key,q.lane,d));if(sc(q)==='ghost')slows.push({owner:key,from:q.lane,lane,inv:true,hit:interceptOf(key,q.lane,lane)});else if(sc(q)==='elf')slows.push({owner:key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane)});else shots.push({key,from:q.lane,lane,hit:interceptOf(key,q.lane,lane),extra:true,pierce:true})});
@@ -998,7 +1015,7 @@ async function resolve(){const s=S,p=s.p,e=s.e;s.phase='resolve';s.prism=null;fo
   await flushExtra();if(S!==s)return;
   for(const [q,key,c] of [[p,'p',pc],[e,'e',ec]]){if(sk[key]&&sk[key]!=='robo')q.lastAct={kind:'skill',char:sk[key]};else if(c&&(CARDS[c].k==='shot'||CARDS[c].k==='delay'))q.lastAct={kind:'card',id:c};else q.lastAct=null}
   // 5. 手札を入れかえる
-  for(const q of [p,e]){if(q.pick!=null){const used=q.hand[q.pick];q.deck.push(used);q.hand[q.pick]=q.deck.shift();q.pick=null}q.guard=false;q.label=null}
+  for(const q of [p,e]){for(const k of ['pick','pick2'])if(q[k]!=null){const used=q.hand[q[k]];q.deck.push(used);q.hand[q[k]]=q.deck.shift();q[k]=null}q.guard=false;q.label=null;q.charged=!!q.chargeNext;q.chargeNext=false}
   updateUI();
   // 6. 勝ち負け
   L.after={p:{hp:p.hp,towers:p.towers.slice()},e:{hp:e.hp,towers:e.towers.slice()}};logTurn(L);
